@@ -12,6 +12,7 @@
   --on-accent: #fffdf8;
   --canopy: #2e7d4f;
   --meadow: #88a94f;
+  --bloom-ink: #15251c;
   --water: #2c7da0;
   --heat: #d95f43;
   --warning: #a15c00;
@@ -64,6 +65,7 @@ html[data-theme="dark"] {
   --on-accent: #0e1713;
   --canopy: #66b982;
   --meadow: #a8c76a;
+  --bloom-ink: #0e1713;
   --water: #70b8d8;
   --heat: #f08a70;
   --warning: #e0a044;
@@ -798,6 +800,13 @@ select[aria-invalid="true"] {
   color: var(--muted);
 }
 
+/* The tier and comparison direction that qualify the headline number. It sits inside the card label. */
+.impact-note {
+  display: block;
+  font-size: 12px;
+  color: var(--text);
+}
+
 .impact-value {
   font-size: 20px;
   font-weight: 650;
@@ -910,9 +919,11 @@ th.num {
   text-align: left;
 }
 
+/* Month labels and hatch stripes share one ink that holds 4.5 to 1 on the meadow fill in both themes. */
 .bloom-table .bloom-on {
   background: var(--meadow);
-  background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--text) 2px 3px);
+  background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--bloom-ink) 2px 3px);
+  color: var(--bloom-ink);
 }
 
 .bloom-table .bloom-off {
@@ -937,7 +948,7 @@ th.num {
   height: 12px;
   margin: 0 4px -2px 0;
   background: var(--meadow);
-  background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--text) 2px 3px);
+  background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--bloom-ink) 2px 3px);
 }
 
 .methods {

@@ -124,7 +124,7 @@
 
   const LENGTH = {
     show: (mm) => (isImperial() ? imperialRound(U.mmToFeet(mm), 0.01) : Number(E.formatNumber(mm / 1000, 0.001))),
-    parse: (value) => (isImperial() ? Math.round(Math.abs(value * U.mmPerFoot) + 0.5) * Math.sign(value || 1) : Math.round(Math.abs(value * 1000) + 0.5) * Math.sign(value || 1)),
+    parse: (value) => (isImperial() ? Math.floor(Math.abs(value * U.mmPerFoot) + 0.5) * Math.sign(value || 1) : Math.floor(Math.abs(value * 1000) + 0.5) * Math.sign(value || 1)),
     unit: () => (isImperial() ? 'ft' : 'm'),
   };
   const ELEVATION = {
@@ -194,6 +194,12 @@
     const text = num(Math.abs(value), increment);
     if (text === '0') return '0 ' + unit;
     return (value > 0 ? '+' : '-') + text + ' ' + unit;
+  }
+
+  // A reduction below zero is an increase, so it is never worded as a negative amount of less.
+  function reductionText(reduction, percent, format) {
+    if (reduction === 0) return 'no change yet';
+    return (percent === null ? format(Math.abs(reduction)) : num(Math.abs(percent), 0.1) + '%') + (reduction < 0 ? ' more' : ' less');
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -760,6 +766,8 @@
     const boundary = state.project.site.boundary;
     if (!boundary) {
       addLabel(svg, view.width / 2, view.height / 2, 'Draw a rectangular site to begin', { 'text-anchor': 'middle', 'font-size': 16 });
+      // A boundary being drawn is still shown, so its corners and size are visible before Enter.
+      renderDraft(svg);
       return;
     }
     const zoomed = view.scale * 1000 >= 9;
@@ -1087,7 +1095,12 @@
     return state.drawTarget;
   }
 
-  function setTool(tool) {
+  function setTool(tool, options) {
+    // A tree crown is always a circle, whatever tool was chosen for it.
+    if ((tool === 'rect' || tool === 'polygon') && effectiveDrawTarget() === 'planting' && currentPlantingKind() === 'tree') {
+      tool = 'circle';
+      toast('A tree crown is a circle, so the circle tool is selected.');
+    }
     state.tool = tool;
     state.draft = null;
     state.measure = null;
@@ -1099,6 +1112,48 @@
     updateDrawTargetNote();
     renderMap();
     renderInspector();
+    if (options && options.seed) seedDraft(Boolean(options.focusFields));
+  }
+
+  // A drawing tool armed from a button opens a draft at the site center, so its coordinates can be typed and
+  // Enter creates it without a pointer. A drag on the map replaces the draft.
+  function seedDraft(focusFields) {
+    if (state.tool !== 'rect' && state.tool !== 'circle' && state.tool !== 'polygon') return;
+    const world = boundarySize();
+    const center = { x: snap(world.w / 2), y: snap(world.h / 2) };
+    const half = snap(Math.min(10000, world.w, world.h) / 2);
+    const box = state.drawTarget === 'boundary' || !state.project.site.boundary
+      ? { x0: 0, y0: 0, x1: world.w, y1: world.h }
+      : { x0: center.x - half, y0: center.y - half, x1: center.x + half, y1: center.y + half };
+    if (state.tool === 'rect') state.draft = { tool: 'rect', x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1 };
+    else if (state.tool === 'circle') {
+      const crown = effectiveDrawTarget() === 'planting' && currentPlantingKind() === 'tree' ? defaultCrownRadiusMm($('treeSpecies').value) : half;
+      const radius = Math.max(E.CELL_MM, Math.round(crown));
+      state.draft = { tool: 'circle', x0: center.x, y0: center.y, x1: center.x + radius, y1: center.y };
+    } else {
+      state.draft = { tool: 'polygon', points: [{ x: box.x0, y: box.y0 }, { x: box.x1, y: box.y0 }, { x: box.x1, y: box.y1 }, { x: box.x0, y: box.y1 }] };
+    }
+    state.draft.seeded = true;
+    state.selection = null;
+    renderObjectSelect();
+    renderMap();
+    renderInspector();
+    announce('Draft started at the site center. Type coordinates, then press Enter to create it, or press Escape to cancel.');
+    if (focusFields) {
+      const first = $('coordinateFields').querySelector('input, textarea');
+      if (first) first.focus();
+    }
+  }
+
+  function cancelDraft() {
+    if (!state.draft) return;
+    const target = effectiveDrawTarget();
+    state.draft = null;
+    state.dragging = null;
+    renderMap();
+    renderInspector();
+    const button = $(target === 'boundary' ? 'boundaryPolygonBtn' : target === 'planting' ? 'drawPlantingBtn' : 'drawSurfaceBtn');
+    if (button.getClientRects().length) button.focus();
   }
 
   function selectObject(kind, id) {
@@ -1170,15 +1225,18 @@
       }
       return;
     }
+    // A stroke with the pointer starts a fresh shape, so it replaces the draft that a button placed.
+    if (state.draft && state.draft.seeded) state.draft = null;
     if (tool === 'rect' || tool === 'circle') {
       const x = snap(world.x);
       const y = snap(world.y);
-      state.draft = { tool, x0: x, y0: y, x1: x, y1: y };
+      state.draft = { tool, x0: x, y0: y, x1: x, y1: y, pointer: true };
       state.dragging = { mode: 'draft' };
       renderInspector();
       return;
     }
     if (tool === 'polygon' || tool === 'measure') {
+      if (tool === 'polygon') polygonDraft().pointer = true;
       const store = tool === 'polygon' ? polygonDraft().points : measureLine().points;
       const previous = store[store.length - 1];
       const pointMm = { x: snap(world.x), y: snap(world.y) };
@@ -1272,40 +1330,54 @@
     }
   }
 
-  function isTypingTarget(target) {
-    if (!target) return false;
-    const tag = target.tagName;
-    return tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && target.type !== 'checkbox' && target.type !== 'radio' && target.type !== 'file' && target.type !== 'range');
+  function isTextEntry(target) {
+    return Boolean(target) && (target.tagName === 'TEXTAREA' || (target.tagName === 'INPUT' && target.type !== 'checkbox' && target.type !== 'radio' && target.type !== 'file' && target.type !== 'range'));
   }
+
+  function isTypingTarget(target) {
+    return isTextEntry(target) || Boolean(target && target.tagName === 'SELECT');
+  }
+
+  const sitsIn = (node, selector) => node instanceof Element && Boolean(node.closest(selector));
+
+  // A button pressed by keyboard reports a click with detail 0, which also moves focus into the draft coordinates.
+  const fromButton = (event) => ({ seed: true, focusFields: event.detail === 0 });
 
   function onKeyDown(event) {
     const key = event.key;
     const mod = event.metaKey || event.ctrlKey;
-    if (mod && (key === 'z' || key === 'Z')) {
+    if (mod && (key === 'z' || key === 'Z' || key === 'y' || key === 'Y')) {
+      // A field keeps its own undo for the text typed into it, so the plan history never runs from inside one.
+      if (isTextEntry(event.target)) return;
+      const redo = key === 'y' || key === 'Y' || event.shiftKey;
       event.preventDefault();
-      applyHistory(event.shiftKey ? state.redo : state.undo, event.shiftKey ? state.undo : state.redo);
-      return;
-    }
-    if (mod && (key === 'y' || key === 'Y')) {
-      event.preventDefault();
-      applyHistory(state.redo, state.undo);
+      applyHistory(redo ? state.redo : state.undo, redo ? state.undo : state.redo);
       return;
     }
     if (key === 'Escape') {
       if (document.querySelector('dialog[open]')) return;
+      if (state.draft && sitsIn(event.target, '#coordinateEditor')) {
+        cancelDraft();
+        return;
+      }
       if (isTypingTarget(event.target)) {
         event.target.blur();
         return;
       }
       if (guide && state.draft === null && state.selection === null && !state.calibrating && state.measure === null) {
         closeGuide();
+        $('judgeDemoBtn').focus();
         return;
       }
       cancelAction();
       return;
     }
     if (isTypingTarget(event.target)) {
-      if (key === 'Enter' && event.target.closest('#coordinateEditor')) applyCoordinates();
+      // Enter applies the coordinates. Shift+Enter still adds a line to the vertex list.
+      if (key === 'Enter' && !event.shiftKey && event.target.closest('#coordinateEditor')) {
+        event.preventDefault();
+        applyCoordinates();
+      }
       return;
     }
     if (key === 'Delete' || key === 'Backspace') {
@@ -1314,8 +1386,11 @@
       return;
     }
     if (key === 'Enter') {
-      if (state.draft && state.draft.tool === 'polygon') finishDraft();
-      else if (state.measure && state.measure.points.length >= 2) {
+      // A shape drawn with the pointer finishes on Enter, ahead of any button that still holds focus.
+      if (state.draft && state.draft.pointer) {
+        event.preventDefault();
+        finishDraft();
+      } else if (state.measure && state.measure.points.length >= 2) {
         state.measure.done = true;
         renderMap();
       }
@@ -1336,12 +1411,14 @@
   // Creating objects and the coordinate editor
   // ---------------------------------------------------------------------------------------------
 
+  // Pavement is read from the proposed plan before any planting converts it, which is the cover the engine
+  // checks. A planting drafted over a proposed surface therefore depaves like one over existing pavement.
   function sealedAt(x, y) {
-    const cells = state.result ? state.result.baseline.cells : null;
+    const cells = state.result ? state.result.proposed.cells : null;
     if (!cells) return false;
     const col = Math.min(cells.nx - 1, Math.max(0, Math.floor(x / E.CELL_MM)));
     const row = Math.min(cells.ny - 1, Math.max(0, Math.floor(y / E.CELL_MM)));
-    const cover = cells.cover[row * cells.nx + col];
+    const cover = cells.surfaceCover[row * cells.nx + col];
     return cover !== 255 && IMPERVIOUS_COVERS.includes(E.RASTER_COVER_KEYS[cover]);
   }
 
@@ -1388,6 +1465,7 @@
   function finishDraft() {
     const draft = state.draft;
     if (!draft) return false;
+    const held = $('coordinateFields').contains(document.activeElement) ? document.activeElement.id : '';
     let shape = draftShape();
     state.draft = null;
     if (draft.tool === 'polygon') {
@@ -1426,7 +1504,10 @@
       return false;
     }
     if (created) {
+      // The commit redraws without the draft, which hides the editor for a moment, so focus returns to the
+      // field that Enter was pressed in and keyboard editing carries straight on to the new object.
       selectObject(target, created.id);
+      if (held && $(held)) $(held).focus();
       toast('Added ' + (target === 'planting' ? plantingLabel(created) : surfaceLabel(created)) + '.');
     } else {
       fitView();
@@ -1463,6 +1544,8 @@
   function renderInspector() {
     const editor = $('coordinateEditor');
     const fields = $('coordinateFields');
+    // Focus stays on the same coordinate field across a redraw, so Enter and Tab keep working after an update.
+    const held = fields.contains(document.activeElement) ? document.activeElement.id : '';
     clear(fields);
     const selected = state.selection ? findObject(state.selection.kind, state.selection.id) : null;
     const draftShapeNow = state.draft ? draftShape() : null;
@@ -1487,7 +1570,8 @@
       area.value = polygonText(shape);
       fields.append(el('div', { class: 'field' }, [el('label', { for: 'coordPoints', text: 'Vertices in ' + LENGTH.unit() + ', one east and north pair per line' }), area]));
     }
-    $('coordinateHint').textContent = (selected ? 'Editing the selected ' + (state.selection.kind === 'planting' ? 'planting' : 'surface') + '. ' : '') + 'Distances run east and north from the south west corner.';
+    $('coordinateHint').textContent = (selected ? 'Editing the selected ' + (state.selection.kind === 'planting' ? 'planting' : 'surface') + '. ' : 'Press Enter or Apply to create this, Escape to cancel. ') + 'Distances run east and north from the south west corner.';
+    if (held && $(held)) $(held).focus();
   }
 
   function readLength(id, label) {
@@ -1769,7 +1853,7 @@
     { id: 'stormRainfall', path: 'storm.rainfallMm', kind: 'number', units: DEPTH, group: 'storm' },
     { id: 'stormIntensity', path: 'storm.intensityMmPerHour', kind: 'number', units: INTENSITY, group: 'storm' },
     { id: 'stormDuration', path: 'storm.durationHours', kind: 'number', group: 'storm' },
-    { id: 'analysisYear', path: 'settings.analysisYear', kind: 'select' },
+    { id: 'analysisYear', path: 'settings.analysisYear', kind: 'select', numeric: true },
     { id: 'irrigationEfficiency', path: 'settings.irrigationEfficiency', kind: 'number' },
     { id: 'effectiveRainFraction', path: 'settings.effectiveRainFraction', kind: 'number' },
     { id: 'seasonalRainfall', path: 'settings.seasonalRainfallMm', kind: 'number', units: DEPTH },
@@ -1779,14 +1863,21 @@
     { id: 'includeExisting', path: 'settings.includeExistingInBudget', kind: 'checkbox' },
   ];
 
+  // Each group offers exactly the keys the engine accepts, which are table rows rather than raster cover keys.
   const OVERRIDE_GROUPS = [
-    { key: 'rationalCByCoverKey', label: 'Runoff coefficient by ground cover', keys: () => E.RASTER_COVER_KEYS },
-    { key: 'materialAbsorptanceBySurfaceType', label: 'Solar absorptance by surface type', keys: () => E.SURFACE_TYPES },
-    { key: 'groundEtCoefficientByCoverKey', label: 'Ground water use coefficient by ground cover', keys: () => E.RASTER_COVER_KEYS },
+    { key: 'rationalCByCoverKey', label: 'Runoff coefficient by ground cover', keys: () => Object.keys(E.RATIONAL_C_TABLE) },
+    { key: 'materialAbsorptanceBySurfaceType', label: 'Solar absorptance by surface type', keys: () => Object.keys(E.MATERIALS) },
+    { key: 'groundEtCoefficientByCoverKey', label: 'Ground water use coefficient by ground cover', keys: () => Object.keys(E.GROUND_ET_COEFFICIENTS) },
     { key: 'seasonalFactorByHabit', label: 'Seasonal crop factor by habit', keys: () => E.HABITS },
     { key: 'leafOffShadeMultiplierByHabit', label: 'Leaf off shade multiplier by habit', keys: () => E.HABITS },
     { key: 'leafOffLeafFractionByHabit', label: 'Leaf off leaf fraction by habit', keys: () => E.HABITS },
   ];
+  const OVERRIDE_LABELS = {
+    'asphalt-street': 'Asphalt streets', 'brick-pavers': 'Brick pavers', 'drives-walks': 'Concrete drives and walks',
+    roof: 'Every roof type', 'planted-open-space': 'Planted open space, brush, and meadow', unimproved: 'Unimproved compacted ground',
+    'heavy-soil-lawn': 'Lawn on heavy soil, every turf condition', impervious: 'Pavement and roof',
+    'open-space-good': 'Open space in good condition', deciduous: 'Deciduous', evergreen: 'Evergreen', herbaceous: 'Herbaceous',
+  };
 
   const MULTIPLIER_LABELS = ['Planting year', 'Second year', 'Later years'];
 
@@ -1814,7 +1905,7 @@
         return;
       }
       if (binding.units) value = binding.units.parse(value);
-    }
+    } else if (binding.numeric) value = Number(value);
     setPath(candidate, binding.path, value);
     if (binding.group && candidate[binding.group].preset !== 'custom') candidate[binding.group].preset = 'custom';
     commitCandidate(candidate, { control });
@@ -1849,9 +1940,9 @@
       });
     });
     $('createBoundaryBtn').addEventListener('click', applySiteSize);
-    $('boundaryPolygonBtn').addEventListener('click', () => {
+    $('boundaryPolygonBtn').addEventListener('click', (event) => {
       state.drawTarget = 'boundary';
-      setTool('polygon');
+      setTool('polygon', fromButton(event));
       toast('Click the corners of the site in order, then press Enter.');
     });
   }
@@ -1901,7 +1992,7 @@
   }
 
   function overrideLabel(key) {
-    return LAYER_LABELS[key] || SURFACE_LABELS[key] || key;
+    return OVERRIDE_LABELS[key] || SURFACE_LABELS[key] || key;
   }
 
   function buildOverrideEditor() {
@@ -1912,11 +2003,14 @@
     const keySelect = el('select', { id: 'overrideKey' });
     const valueInput = el('input', { id: 'overrideValue', type: 'number', min: '0', max: '1', step: '0.01', 'aria-label': 'Override value from 0 to 1' });
     const fillKeys = () => {
+      const group = OVERRIDE_GROUPS[Number(groupSelect.value)];
+      const previous = keySelect.value;
       clear(keySelect);
-      OVERRIDE_GROUPS[Number(groupSelect.value)].keys().forEach((key) => {
-        const current = state.project.settings.modelOverrides[OVERRIDE_GROUPS[Number(groupSelect.value)].key][key];
+      group.keys().forEach((key) => {
+        const current = state.project.settings.modelOverrides[group.key][key];
         keySelect.append(el('option', { value: key, text: overrideLabel(key) + (current === undefined ? '' : ', now ' + showNumber(current)) }));
       });
+      if (group.keys().includes(previous)) keySelect.value = previous;
     };
     groupSelect.addEventListener('change', fillKeys);
     container.append(el('div', { class: 'field' }, [el('label', { for: 'overrideGroup', text: 'Coefficient' }), groupSelect]));
@@ -2354,7 +2448,9 @@
 
   const RAIL_GROUPS = ['Site', 'Surfaces', 'Plants', 'Climate', 'Settings'];
 
-  function activateGroup(name) {
+  // Choosing a group opens the sheet on a phone. A layout pass only redraws and leaves the sheet as it is.
+  function activateGroup(name, keepSheet) {
+    if (state.narrow && !keepSheet) setRailCollapsed(false);
     state.activeGroup = name;
     RAIL_GROUPS.forEach((group) => {
       const active = group === name;
@@ -2377,17 +2473,21 @@
   }
 
   function applyLayout() {
+    const wasNarrow = state.narrow;
     state.narrow = window.matchMedia('(max-width: 759px)').matches;
     if (!state.narrow) {
       setRailCollapsed(false);
       setHeaderOpen(false);
+    } else if (!wasNarrow) {
+      // On a phone the sheet starts closed, so the map is visible until the tools are asked for.
+      setRailCollapsed(true);
     }
-    activateGroup(state.activeGroup);
+    activateGroup(state.activeGroup, true);
     resizeMap();
     renderMap();
   }
 
-  function prepareDrawing(target) {
+  function prepareDrawing(target, options) {
     if (!state.project.site.boundary) {
       toast('Draw or create the site boundary first.', 'warning');
       activateGroup('Site');
@@ -2395,8 +2495,8 @@
       return false;
     }
     state.drawTarget = target;
-    if (target === 'planting') setTool(currentPlantingKind() === 'tree' ? 'circle' : $('bedShape').value);
-    else setTool(state.tool === 'circle' || state.tool === 'polygon' ? state.tool : 'rect');
+    if (target === 'planting') setTool(currentPlantingKind() === 'tree' ? 'circle' : $('bedShape').value, options);
+    else setTool(state.tool === 'circle' || state.tool === 'polygon' ? state.tool : 'rect', options);
     return true;
   }
 
@@ -2428,7 +2528,7 @@
 
   function wireEvents() {
     document.querySelectorAll('#mapToolbar [data-tool]').forEach((button) => {
-      button.addEventListener('click', () => setTool(button.getAttribute('data-tool')));
+      button.addEventListener('click', (event) => setTool(button.getAttribute('data-tool'), fromButton(event)));
     });
     $('snapToggle').addEventListener('click', () => {
       const on = $('snapToggle').getAttribute('aria-pressed') !== 'true';
@@ -2463,13 +2563,15 @@
       selectObject(parts[0], parts[1]);
     });
     $('applyCoordinatesBtn').addEventListener('click', applyCoordinates);
-    $('cancelDrawBtn').addEventListener('click', () => {
-      state.draft = null;
-      renderMap();
-      renderInspector();
-    });
+    $('cancelDrawBtn').addEventListener('click', cancelDraft);
     $('deleteObjectBtn').addEventListener('click', deleteSelection);
     $('resetCrownBtn').addEventListener('click', resetCrown);
+    $('resetOverridesBtn').addEventListener('click', () => {
+      const candidate = clone(state.project);
+      if (!OVERRIDE_GROUPS.some((group) => Object.keys(candidate.settings.modelOverrides[group.key]).length)) return;
+      OVERRIDE_GROUPS.forEach((group) => { candidate.settings.modelOverrides[group.key] = {}; });
+      if (commitCandidate(candidate)) toast('Overrides reset. Every coefficient uses its published or default value.');
+    });
     METRIC_KEYS.forEach((key) => {
       $(cardId(key, '')).addEventListener('click', () => toggleMetric(key));
     });
@@ -2491,8 +2593,8 @@
     }));
     document.querySelectorAll('input[name="surfacePhase"]').forEach((input) => input.addEventListener('change', updateDrawTargetNote));
     $('bedShape').addEventListener('change', () => prepareDrawing('planting'));
-    $('drawPlantingBtn').addEventListener('click', () => prepareDrawing('planting'));
-    $('drawSurfaceBtn').addEventListener('click', () => prepareDrawing('surface'));
+    $('drawPlantingBtn').addEventListener('click', (event) => prepareDrawing('planting', fromButton(event)));
+    $('drawSurfaceBtn').addEventListener('click', (event) => prepareDrawing('surface', fromButton(event)));
     $('addMixRowBtn').addEventListener('click', () => {
       const eligible = speciesIdsForLayer(currentPlantingKind() === 'shrub-mass' ? 'shrub' : 'forb-grass-bed');
       const unused = eligible.filter((id) => !state.mix.some((row) => row.speciesId === id));
@@ -2613,24 +2715,34 @@
     const year0 = result.budget.snapshots[0];
     const count = newPlantingCount();
     const change = (value, increment, unit) => (value === 0 ? 'no change yet' : signed(value, increment, unit));
+    // Each headline carries the tier the engine assigns to its method and the direction of its comparison.
+    const tier = (method, reading) => result.meta.methods[method] + '. ' + reading;
+    const shareChange = change(delta.canopyPctBenefitPoints, 0.1, 'percentage points');
+    const areaChange = change(delta.canopyAreaBenefitM2, 0.1, areaUnit);
     const cards = {
       canopy: {
+        label: 'Canopy cover, year ' + result.meta.analysisYear,
+        note: tier('growth', 'Change, proposed minus baseline'),
         value: fmtArea(plan.canopy.canopyAreaM2),
-        detail: fmtPercent(plan.canopy.canopyPct) + ' of the site, ' + fmtArea(base.canopy.canopyAreaM2) + ' existing, ' + change(delta.canopyAreaBenefitM2, 0.1, areaUnit),
+        detail: fmtPercent(plan.canopy.canopyPct) + ' of the site, ' + fmtPercent(base.canopy.canopyPct) + ' existing, ' + (shareChange === areaChange ? shareChange : shareChange + ', ' + areaChange),
       },
       runoff: {
+        note: tier('combinedRunoff', 'Reduction, baseline minus proposed'),
         value: fmtRunoff(plan.stormwater.combinedRunoffVolumeM3),
-        detail: 'For the ' + stormLabel() + ', ' + fmtRunoff(base.stormwater.combinedRunoffVolumeM3) + ' existing, ' + (delta.combinedRunoffVolumeReductionM3 === 0 ? 'no change yet' : num(delta.combinedRunoffVolumeReductionPct, 0.1) + '% less'),
+        detail: 'For the ' + stormLabel() + ', ' + fmtRunoff(base.stormwater.combinedRunoffVolumeM3) + ' existing, ' + reductionText(delta.combinedRunoffVolumeReductionM3, delta.combinedRunoffVolumeReductionPct, fmtRunoff),
       },
       peak: {
+        note: tier('rationalPeakFlow', 'Reduction, baseline minus proposed'),
         value: fmtFlow(plan.stormwater.rationalPeakFlowM3s),
-        detail: fmtFlow(base.stormwater.rationalPeakFlowM3s) + ' existing, ' + (delta.rationalPeakFlowReductionM3s === 0 ? 'no change yet' : num(delta.rationalPeakFlowReductionPct, 0.1) + '% less'),
+        detail: fmtFlow(base.stormwater.rationalPeakFlowM3s) + ' existing, ' + reductionText(delta.rationalPeakFlowReductionM3s, delta.rationalPeakFlowReductionPct, fmtFlow),
       },
       biodiversity: {
+        note: tier('biodiversity', 'An index of habitat influence at the selected analysis year'),
         value: num(plan.biodiversity.score, 1) + ' of 100',
-        detail: num(base.biodiversity.score, 1) + ' existing, ' + change(delta.biodiversityScoreBenefit, 1, 'points') + ', ' + plan.biodiversity.richness + ' species',
+        detail: num(base.biodiversity.score, 1) + ' existing, ' + change(delta.biodiversityScoreBenefit, 1, 'points') + ' proposed minus baseline, ' + plan.biodiversity.richness + ' species',
       },
       water: {
+        note: tier('budget', 'Leaf on growing season planning water budget'),
         value: fmtVolume(year0.irrigationDeficitL),
         detail: 'Establishment watering for ' + count + ' new planting' + (count === 1 ? '' : 's') + ', ' + num(year0.maintenanceHours, 1) + ' care hours in year 0',
       },
@@ -2638,8 +2750,9 @@
     cards.cooling = plan.microclimate.targetHardscapeAreaM2 === 0
       ? { value: 'not applicable', detail: 'There is no pavement or roof inside the site to shade.' }
       : {
+        note: result.meta.methods.surfaceShade + ', a screening estimate',
         value: fmtTemp(plan.microclimate.surfaceCoolingMeanC) + ' cooler',
-        detail: 'Mean over pavement and roof, ' + fmtTemp(base.microclimate.surfaceCoolingMeanC) + ' existing, range ' + fmtTemp(plan.microclimate.surfaceCoolingLowC) + ' to ' + fmtTemp(plan.microclimate.surfaceCoolingHighC),
+        detail: 'Mean over pavement and roof. Target hardscape area ' + fmtArea(plan.microclimate.targetHardscapeAreaM2) + ', ' + fmtArea(base.microclimate.targetHardscapeAreaM2) + ' existing. ' + fmtTemp(base.microclimate.surfaceCoolingMeanC) + ' existing, range ' + fmtTemp(plan.microclimate.surfaceCoolingLowC) + ' to ' + fmtTemp(plan.microclimate.surfaceCoolingHighC) + '. A shade-intensity indicator, not total heat avoided.',
       };
     return cards;
   }
@@ -2649,6 +2762,8 @@
     METRIC_KEYS.forEach((key) => {
       const data = cards ? cards[key] : { value: 'not applicable', detail: 'Draw a site to see this result.' };
       $(cardId(key, '')).setAttribute('aria-pressed', String(state.highlightedMetric === key));
+      if (data.label) $(cardId(key, 'Label')).textContent = data.label;
+      if (data.note) $(cardId(key, 'Note')).textContent = data.note;
       $(cardId(key, 'Value')).textContent = data.value;
       $(cardId(key, 'Detail')).textContent = data.detail;
     });

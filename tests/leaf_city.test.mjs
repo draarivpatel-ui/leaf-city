@@ -1922,3 +1922,99 @@ test('imports larger than 2 MiB of UTF-8 text are rejected before parsing', () =
   }
   assert.equal(parsed, 0);
 });
+
+// ---------------------------------------------------------------------------------------------
+// Page wiring that engine tests cannot see: typed lengths, the year control, override keys, theme contrast
+// ---------------------------------------------------------------------------------------------
+
+const pageSource = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+
+// Pulls one literal table out of the page source so the test runs the real code the browser runs.
+function declared(source, name) {
+  const match = source.match(new RegExp('const ' + name + ' = (\\{[\\s\\S]*?\\n  \\}|\\[[\\s\\S]*?\\n  \\]);'));
+  assert.ok(match, name + ' was not found as one literal in the page source');
+  return match[1];
+}
+
+test('the page stores typed lengths as whole millimeters rounded once, half away from zero', () => {
+  const table = declared(pageSource('src/app.js'), 'LENGTH');
+  const build = (imperial) => new Function('isImperial', 'U', 'imperialRound', 'E', 'return ' + table)(() => imperial, E.UNITS, (value, increment) => Number(E.formatNumber(value, increment)), E);
+  const metric = build(false);
+  assert.deepEqual([10, 1, 0.0005, 12.345, 0.0004, -2.5, -0.0005].map(metric.parse), [10000, 1000, 1, 12345, 0, -2500, -1]);
+  assert.equal(metric.show(metric.parse(10)), 10);
+  const imperial = build(true);
+  assert.deepEqual([10, 1, 2].map(imperial.parse), [3048, 305, 610]);
+  const site = siteProject(40, 25);
+  const raster = E.rasterizeProject(site, 5);
+  assert.deepEqual([raster.nx, raster.ny, raster.latticeCellCount], [160, 100, 16000]);
+  assert.equal(compute(site).proposed.geometry.rasterSiteAreaM2, 1000);
+});
+
+test('every analysis year the page offers is stored as a number and changes the results', () => {
+  const html = pageSource('index.html');
+  const offered = Array.from(html.match(/<select id="analysisYear">([\s\S]*?)<\/select>/)[1].matchAll(/value="(\d+)"/g)).map((match) => Number(match[1]));
+  assert.deepEqual(offered, [...E.ANALYSIS_YEARS]);
+  const app = pageSource('src/app.js');
+  assert.match(app, /\{ id: 'analysisYear', path: 'settings\.analysisYear', kind: 'select', numeric: true \}/);
+  assert.match(app, /else if \(binding\.numeric\) value = Number\(value\);/);
+  const textYear = E.createDemoProject();
+  textYear.settings.analysisYear = '5';
+  assertInputError(() => E.validateProject(textYear), 'settings.analysisYear');
+  const areas = E.ANALYSIS_YEARS.map((year) => {
+    const project = E.createDemoProject();
+    project.settings.analysisYear = year;
+    const result = compute(project);
+    assert.equal(result.meta.analysisYear, year);
+    return result.proposed.canopy.canopyAreaM2;
+  });
+  assert.ok(areas.every((area) => area > 0));
+  assert.equal(new Set(areas).size, E.ANALYSIS_YEARS.length);
+});
+
+test('the override editor offers exactly the keys the engine accepts, and they reach the results', () => {
+  const groups = new Function('E', 'return ' + declared(pageSource('src/app.js'), 'OVERRIDE_GROUPS'))(E);
+  const enums = {
+    rationalCByCoverKey: Object.keys(E.RATIONAL_C_TABLE), materialAbsorptanceBySurfaceType: Object.keys(E.MATERIALS),
+    groundEtCoefficientByCoverKey: Object.keys(E.GROUND_ET_COEFFICIENTS), seasonalFactorByHabit: E.HABITS,
+    leafOffShadeMultiplierByHabit: E.HABITS, leafOffLeafFractionByHabit: E.HABITS,
+  };
+  assert.deepEqual(groups.map((group) => group.key), Object.keys(enums));
+  assert.deepEqual(groups.map((group) => group.keys()), groups.map((group) => enums[group.key]));
+  const withOverride = (group, key, value) => {
+    const project = E.createDemoProject();
+    project.settings.modelOverrides[group][key] = value;
+    return E.validateProject(project);
+  };
+  let offered = 0;
+  groups.forEach((group) => group.keys().forEach((key) => { offered += 1; withOverride(group.key, key, 0.5); }));
+  assert.equal(offered, 28);
+  // Raster cover keys are not table rows, so the contract rejects them in these two groups.
+  assertInputError(() => withOverride('rationalCByCoverKey', 'roof-dark', 0.5), 'settings.modelOverrides.rationalCByCoverKey.roof-dark');
+  assertInputError(() => withOverride('groundEtCoefficientByCoverKey', 'brush-good', 0.5), 'settings.modelOverrides.groundEtCoefficientByCoverKey.brush-good');
+  const at = (group, key, season) => {
+    const project = group ? withOverride(group, key, 0.1) : E.createDemoProject();
+    project.climate.season = season;
+    return compute(project).proposed;
+  };
+  // The 450 m2 of roof drops from C 0.85 to 0.10, so the composite falls by exactly 450 x 0.75 / 4000.
+  close(at('rationalCByCoverKey', 'roof', 'leaf-on').stormwater.compositeC, 0.3920875 - 0.084375);
+  close(at('rationalCByCoverKey', 'roof', 'leaf-on').stormwater.rationalPeakFlowM3s, E.rationalPeakFlowM3s(0.3920875 - 0.084375, 25, 0.4));
+  assert.notEqual(at('materialAbsorptanceBySurfaceType', 'asphalt', 'leaf-on').microclimate.surfaceCoolingMeanC, at(null, null, 'leaf-on').microclimate.surfaceCoolingMeanC);
+  assert.notEqual(at('groundEtCoefficientByCoverKey', 'turf-fair', 'leaf-on').evapotranspiration.litersDay, at(null, null, 'leaf-on').evapotranspiration.litersDay);
+  assert.notEqual(at('seasonalFactorByHabit', 'deciduous', 'leaf-off').evapotranspiration.litersDay, at(null, null, 'leaf-off').evapotranspiration.litersDay);
+});
+
+test('bloom calendar ink and the core text pairs hold 4.5 to 1 in both themes', () => {
+  const css = pageSource('styles.css');
+  const themes = Array.from(css.matchAll(/(?:^|\n)(:root|html\[data-theme="dark"\]) \{([^}]*)\}/g), (match) => Object.fromEntries(Array.from(match[2].matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)).map((token) => [token[1], token[2]])));
+  assert.equal(themes.length, 2);
+  const luminance = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))).reduce((sum, v, index) => sum + v * [0.2126, 0.7152, 0.0722][index], 0);
+  const ratio = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+  themes.forEach((tokens, index) => {
+    const theme = (index === 0 ? 'light' : 'dark') + ' theme ';
+    assert.ok(ratio(tokens['bloom-ink'], tokens.meadow) >= 4.5, theme + 'bloom ink on meadow ' + ratio(tokens['bloom-ink'], tokens.meadow).toFixed(2));
+    for (const [ink, fill] of [['text', 'surface'], ['text', 'surface-2'], ['muted', 'surface'], ['muted', 'surface-2'], ['accent', 'surface'], ['danger', 'danger-bg']]) {
+      assert.ok(ratio(tokens[ink], tokens[fill]) >= 4.5, theme + ink + ' on ' + fill + ' ' + ratio(tokens[ink], tokens[fill]).toFixed(2));
+    }
+  });
+});

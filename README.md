@@ -13,10 +13,11 @@ It has no framework, no build step, no package, no font download, and no network
 ## What you can do
 
 - Draw a rectangular or polygon site, then surfaces and plantings with the rectangle, circle, and polygon tools.
+- Place a surface or planting without a pointer. Choose **Draw surface** or **Draw planting**, edit the coordinates that appear, and press Enter to create. Escape cancels the draft.
 - Move and resize any shape on the map, or type exact coordinates. Trees store their mature crown, and **Reset to species crown** restores the species default.
 - Choose from thirteen built in species or add your own with transparent numeric defaults.
 - Load a local reference image, calibrate its scale with two clicks and a known length, and adjust its opacity, offset, and rotation. The image never leaves your device and is never written into the project file.
-- Edit the climate, the storm, the soil group, the analysis year, and the model coefficients.
+- Edit the climate, the storm, the soil group, the analysis year, and the model coefficients. The override editor offers the keys the engine accepts, and one action resets them all.
 - Highlight the cells behind each impact number, compare existing and proposed values, and read planting day beside the analysis year.
 - Export a metrics CSV, a plantings CSV, a Markdown report, a project JSON file, or a printable page.
 - Switch between automatic, light, and dark themes, and between metric and imperial units.
@@ -67,7 +68,7 @@ Run the unit and engine tests with Node. They need no packages.
 node --test tests/leaf_city.test.mjs
 ```
 
-Run the browser verification. It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, completes the guide with the keyboard alone, checks that the console stays clean, and deletes its temporary files.
+Run the browser verification. It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, completes the guide with the keyboard alone, checks that the console stays clean, and deletes its temporary files. It also checks every analysis year, typed coordinates and site sizes, every override key, the card labels, text contrast in both themes, and placement by keyboard alone against the engine, and it prints on US Letter.
 
 ```sh
 node tests/browser_smoke.mjs

@@ -4,8 +4,10 @@
  * Serves this folder on a free local port, drives headless Chrome over the DevTools protocol with real
  * pointer and keyboard input, and checks that the page loads without errors, the guided demo works,
  * drawing, editing, undo, units, themes, exports, project files, autosave, offline reload, print, reduced
- * motion, the responsive layouts, and a keyboard-only run of the guide all behave. Screenshots, the PDF, and
- * downloads go to a temporary folder that is deleted.
+ * motion, the responsive layouts, and a keyboard-only run of the guide all behave. The analysis year, typed
+ * coordinates and site sizes, override keys, card labels, and keyboard-only creation are checked against the
+ * engine, and text contrast is measured in both themes. Screenshots, the PDF, and downloads go to a temporary
+ * folder that is deleted.
  *
  *   node tests/browser_smoke.mjs            run everything
  *   node tests/browser_smoke.mjs --keep     keep the temporary output folder and print its path
@@ -17,6 +19,9 @@ import { tmpdir } from 'node:os';
 import { join, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
+import { createRequire } from 'node:module';
+
+const E = createRequire(import.meta.url)('../src/canopy_engine.js');
 
 const ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const KEEP = process.argv.includes('--keep');
@@ -228,11 +233,13 @@ async function main() {
       await sleep(350);
     };
     // A button reacts to the Enter keypress, which Chrome builds only when the key event carries its text.
+    // An unmodified character carries its text too, so a select can react to type ahead.
     const key = async (name, modifiers, pause) => {
       const codes = { Delete: 46, Escape: 27, Enter: 13, Tab: 9, Backspace: 8 };
       const code = name.length === 1 ? 'Key' + name.toUpperCase() : name;
       const base = { key: name, code, modifiers: modifiers || 0, windowsVirtualKeyCode: codes[name] || (name.length === 1 ? name.toUpperCase().charCodeAt(0) : 0) };
-      await cdp.send('Input.dispatchKeyEvent', Object.assign({ type: 'keyDown' }, base, name === 'Enter' ? { text: '\r', unmodifiedText: '\r' } : {}), sid);
+      const typed = name === 'Enter' ? '\r' : (name.length === 1 && !modifiers ? name : '');
+      await cdp.send('Input.dispatchKeyEvent', Object.assign({ type: 'keyDown' }, base, typed ? { text: typed, unmodifiedText: typed } : {}), sid);
       await cdp.send('Input.dispatchKeyEvent', Object.assign({ type: 'keyUp' }, base), sid);
       await sleep(pause === undefined ? 150 : pause);
     };
@@ -275,6 +282,59 @@ async function main() {
       writeFileSync(join(OUT, name + '.png'), Buffer.from(image.data, 'base64'));
     };
     const loaded = () => waitFor(() => evaluate(() => Boolean(globalThis.LeafCityEngine) && document.getElementById('cardCanopyValue').textContent), (value) => value && value !== 'not applicable' && value !== 'Draw a site to see this result.', 'the sample plan to render');
+    const savedProject = () => evaluate(() => { const raw = localStorage.getItem('leaf-city-project-v1'); return raw ? JSON.parse(raw) : null; });
+    const activeId = () => evaluate(() => (document.activeElement ? document.activeElement.id || document.activeElement.tagName.toLowerCase() : 'none'));
+    const focusNote = async () => 'focus is on ' + (await activeId());
+    const tabTo = async (id, limit) => {
+      for (let presses = 0; presses < limit; presses += 1) {
+        if ((await activeId()) === id) return presses;
+        await key('Tab', 0, 30);
+      }
+      return -1;
+    };
+    // The cards round the same way, so each can be compared with an engine run on the plan the page saved.
+    const grouped = (value, increment) => String(E.formatNumber(value, increment)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const area = (m2) => grouped(m2, 0.1) + ' m²';
+    const flow = (m3s) => grouped(m3s, 0.001) + ' m³/s';
+    // What the coordinate editor holds, for the detail line of a failed keyboard check.
+    const draftState = () => evaluate(() => ({
+      focus: document.activeElement ? document.activeElement.id || document.activeElement.tagName.toLowerCase() : 'none',
+      fields: Array.from(document.querySelectorAll('#coordinateFields input, #coordinateFields textarea')).map((node) => node.id + '=' + node.value),
+      draft: document.querySelectorAll('#mapSvg .draft').length,
+      toast: document.getElementById('toastRegion').textContent,
+      message: document.getElementById('validationRegion').hidden ? '' : document.getElementById('validationRegion').textContent,
+    }));
+    // WCAG contrast of every rendered text node against the nearest painted ancestor background, and of the
+    // bloom calendar labels against their own fill. Disabled controls are exempt.
+    const contrastReport = () => evaluate(() => {
+      const rgba = (color) => { const parts = color.match(/[\d.]+/g).map(Number); return [parts[0], parts[1], parts[2], parts[3] === undefined ? 1 : parts[3]]; };
+      const luminance = (rgb) => rgb.slice(0, 3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((sum, v, index) => sum + v * [0.2126, 0.7152, 0.0722][index], 0);
+      const ratio = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+      const background = (node) => {
+        const layers = [];
+        for (let held = node; held; held = held.parentElement) {
+          const layer = rgba(getComputedStyle(held).backgroundColor);
+          if (layer[3] > 0) layers.unshift(layer);
+          if (layer[3] === 1) break;
+        }
+        return layers.reduce((base, layer) => base.map((channel, index) => layer[index] * layer[3] + channel * (1 - layer[3])), [255, 255, 255]);
+      };
+      const low = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const holder = node.parentElement;
+        const label = node.textContent.trim();
+        if (!label || !holder || holder.closest('[disabled]') || holder.getClientRects().length === 0) continue;
+        const style = getComputedStyle(holder);
+        const size = parseFloat(style.fontSize);
+        const large = size >= 24 || (size >= 18.66 && parseInt(style.fontWeight, 10) >= 700);
+        const measured = ratio(rgba(style.color), background(holder));
+        if (measured < (large ? 3 : 4.5)) low.push(label.slice(0, 24) + ' ' + measured.toFixed(2) + ':1');
+      }
+      const cell = document.querySelector('#bloomCalendar td.bloom-on');
+      const cellStyle = cell ? getComputedStyle(cell) : null;
+      return { low, bloom: cell ? ratio(rgba(cellStyle.color), rgba(cellStyle.backgroundColor)) : 0, bloomInk: cell ? cellStyle.color + ' on ' + cellStyle.backgroundColor : 'no bloom cell' };
+    });
 
     // Load
     await cdp.send('Page.navigate', { url: base + '/' }, sid);
@@ -311,6 +371,41 @@ async function main() {
     await clickSelector('#guideFinishBtn');
     check('guide closes on Finish', await evaluate(() => document.getElementById('guidePanel').hidden));
 
+    // Labels the contract requires beside the headline numbers, read from the rendered evidence panel
+    const panelText = (await evaluate(() => document.getElementById('evidencePanel').innerText)).toLowerCase();
+    const phrases = ['screening estimate', 'proposed minus baseline', 'baseline minus proposed', 'habitat influence at the selected analysis year', 'target hardscape area', 'shade-intensity indicator', 'not total heat avoided'];
+    check('every label the contract requires appears beside the impact numbers', phrases.every((phrase) => panelText.includes(phrase)), phrases.filter((phrase) => !panelText.includes(phrase)).join(', '));
+    const coolingDetail = await text('#cardCoolingDetail');
+    check('the cooling card shows the proposed and existing target hardscape area beside the mean', coolingDetail.includes('Target hardscape area ' + area(1250)) && coolingDetail.includes(area(1550) + ' existing'), coolingDetail);
+    check('each impact card names the tier the engine gives its method', await evaluate(() => Array.from(document.querySelectorAll('#impactCards .impact-note')).every((node) => /Published equation|Source-calibrated estimate|Planning assumption/.test(node.textContent))));
+    const canopyCard = (await evaluate(() => document.getElementById('cardCanopy').innerText)).replace(/\n/g, ' | ');
+    check('the canopy card names the analysis year beside its label', canopyCard.startsWith('Canopy cover, year 5 |'), canopyCard);
+
+    // Analysis year: every option is accepted, saved as a number, and matched by the cards
+    // A condition that may honestly not be met returns false on a timeout. Any other error is a test fault and
+    // is thrown, so a mistake in a check can never pass as a quiet failure.
+    const settles = async (read, predicate, label) => {
+      try {
+        return Boolean(await waitFor(read, predicate, label, 3000));
+      } catch (error) {
+        if (!/^Timed out/.test(error.message)) throw error;
+        return false;
+      }
+    };
+    const yearCards = [];
+    for (const year of E.ANALYSIS_YEARS) {
+      await setSelect('#analysisYear', String(year));
+      const saved = await waitFor(savedProject, (project) => project && project.settings.analysisYear === year, 'analysis year ' + year + ' to be saved');
+      const expected = area(E.computeAll(saved).proposed.canopy.canopyAreaM2);
+      yearCards.push(year + ':' + await waitFor(() => text('#cardCanopyValue'), (value) => value === expected, 'the canopy card to read ' + expected + ' at year ' + year));
+    }
+    check('all six analysis years are saved as numbers and move the cards to the engine values', yearCards.length === 6 && await settles(() => evaluate(() => document.getElementById('validationRegion').hidden && !document.getElementById('analysisYear').hasAttribute('aria-invalid') && document.getElementById('cardCanopyLabel').textContent === 'Canopy cover, year 10' && document.getElementById('yearComparison').textContent.includes('Year 10')), Boolean, 'year 10 to settle'), yearCards.join(' '));
+    await evaluate(() => document.getElementById('analysisYear').focus());
+    await key('0');
+    check('a type ahead keystroke on the focused year select changes the year', await settles(() => text('#cardCanopyLabel'), (value) => value === 'Canopy cover, year 0', 'year 0 by type ahead') && await settles(savedProject, (project) => project && project.settings.analysisYear === 0, 'year 0 to be saved'), await text('#cardCanopyLabel'));
+    await setSelect('#analysisYear', '5');
+    await waitFor(() => text('#cardCanopyLabel'), (value) => value === 'Canopy cover, year 5', 'year 5 to return');
+
     // Drawing with the pointer, on the roof where no planting covers the new surface
     const stage = await rect('#mapStage');
     const objectsBefore = await optionCount();
@@ -336,15 +431,32 @@ async function main() {
     check('Ctrl+Z restores the deleted shape', (await optionCount()) === objectsAfterDraw);
     await shot('03-desktop-edited');
 
+    // Exact typed coordinates are stored as whole millimeters. The tree moves to open turf, since a trunk
+    // on pavement without depaving is a validation error.
+    await setSelect('#objectSelect', 'planting:demo-tree-large-1');
+    await typeInto('#coordX', '62');
+    await typeInto('#coordY', '44');
+    await typeInto('#coordR', '4');
+    await clickSelector('#applyCoordinatesBtn');
+    const typedTree = await waitFor(savedProject, (project) => project && project.plantings.some((item) => item.id === 'demo-tree-large-1' && item.shape.cx === 62000), 'the typed tree center to be saved');
+    const typedShape = typedTree.plantings.find((item) => item.id === 'demo-tree-large-1').shape;
+    const typedField = await evaluate(() => document.getElementById('coordX').value);
+    check('typing 62 m, 44 m, and 4 m then Apply stores exactly 62000, 44000, and 4000 mm', typedShape.cx === 62000 && typedShape.cy === 44000 && typedShape.r === 4000 && typedField === '62', JSON.stringify(typedShape) + ', field shows ' + typedField);
+
     // Units, theme, and a custom species
     await setSelect('#displayUnits', 'imperial');
     check('imperial units reach the cards and the unit notes', (await waitFor(() => text('#cardCanopyValue'), (value) => value.includes('ft²'), 'imperial canopy')).includes('ft²') && (await evaluate(() => Array.from(document.querySelectorAll('.unit-note')).some((node) => node.textContent === 'ft'))));
     await setSelect('#displayUnits', 'metric');
     await clickSelector('#themeBtn');
     check('theme button switches the theme', await waitFor(() => evaluate(() => document.documentElement.getAttribute('data-theme') + ' ' + localStorage.getItem('leaf-city-theme-v1')), (value) => value === 'light light', 'light theme'));
+    const lightContrast = await contrastReport();
     await clickSelector('#themeBtn');
     await waitFor(() => evaluate(() => document.documentElement.getAttribute('data-theme')), (value) => value === 'dark', 'dark theme');
+    const darkContrast = await contrastReport();
     await shot('03b-desktop-dark');
+    check('every rendered text node meets 4.5 to 1, or 3 to 1 when large, in the light theme', lightContrast.low.length === 0, lightContrast.low.slice(0, 6).join(' | '));
+    check('every rendered text node meets 4.5 to 1, or 3 to 1 when large, in the dark theme', darkContrast.low.length === 0, darkContrast.low.slice(0, 6).join(' | '));
+    check('bloom calendar labels hold 4.5 to 1 on their fill in both themes', lightContrast.bloom >= 4.5 && darkContrast.bloom >= 4.5, 'light ' + lightContrast.bloom.toFixed(2) + ':1 ' + lightContrast.bloomInk + ', dark ' + darkContrast.bloom.toFixed(2) + ':1 ' + darkContrast.bloomInk);
     await clickSelector('#themeBtn');
     check('theme cycles back to automatic', (await evaluate(() => localStorage.getItem('leaf-city-theme-v1'))) === 'auto');
     const movingElements = () => evaluate(() => Array.from(document.querySelectorAll('*')).filter((node) => { const style = getComputedStyle(node); return style.transitionDuration !== '0s' || style.animationDuration !== '0s'; }).length);
@@ -387,7 +499,8 @@ async function main() {
       await clickSelector(id);
       await waitFor(() => readdirSync(DOWNLOADS).filter((name) => name.endsWith(suffix)).length, (count) => count >= 1, 'download of ' + suffix);
     }
-    check('all four file exports download', readdirSync(DOWNLOADS).length === 4, readdirSync(DOWNLOADS).join(', '));
+    // Chrome may fetch its own components into the same folder at startup, so only the four app files are counted.
+    check('all four file exports download', wanted.every(([id, suffix]) => readdirSync(DOWNLOADS).some((name) => name.endsWith(suffix))), readdirSync(DOWNLOADS).filter((name) => /^fictional-schoolyard-canopy-plan-/.test(name)).length + ' app files');
     const metricsFile = readdirSync(DOWNLOADS).find((name) => name.endsWith('-metrics.csv'));
     const metrics = readFileSync(join(DOWNLOADS, metricsFile), 'utf8');
     check('metrics CSV starts with the contract header and carries rows', metrics.startsWith('section,key,phase,value,unit,method,note\n') && metrics.split('\n').length > 100, (metrics.split('\n').length - 1) + ' lines');
@@ -414,7 +527,8 @@ async function main() {
     await clickSelector('#exportBtn');
     await clickSelector('#exportPrintBtn');
     check('print report fills the print layout and asks the browser to print', await evaluate(() => window.__printRequested === true && document.getElementById('printReport').querySelectorAll('h2').length >= 4));
-    const pdf = await cdp.send('Page.printToPDF', { printBackground: true, paperWidth: 8.27, paperHeight: 11.69 }, sid);
+    // US Letter, 8.5 by 11 inches, which the specification names for the print report
+    const pdf = await cdp.send('Page.printToPDF', { printBackground: true, paperWidth: 8.5, paperHeight: 11 }, sid);
     const pdfBytes = Buffer.from(pdf.data, 'base64');
     writeFileSync(join(OUT, 'report.pdf'), pdfBytes);
     const pages = (pdfBytes.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
@@ -446,6 +560,11 @@ async function main() {
     await shot('04-tablet');
     await setViewport(360, 740);
     check('no horizontal overflow at 360 px', (await overflow()) <= 0);
+    check('on a phone the tool sheet starts closed, so it leaves the map in view', await evaluate(() => {
+      const rail = document.getElementById('leftRail').getBoundingClientRect();
+      const map = document.getElementById('mapStage').getBoundingClientRect();
+      return document.getElementById('leftRail').getAttribute('data-collapsed') === 'true' && rail.height <= window.innerHeight * 0.2 && map.bottom <= rail.top + 1;
+    }), await evaluate(() => Math.round(document.getElementById('leftRail').getBoundingClientRect().height) + ' px sheet in a ' + window.innerHeight + ' px viewport'));
     check('header menu button is shown on a phone width', await evaluate(() => document.getElementById('headerMenuBtn').getBoundingClientRect().width > 0));
     await clickSelector('#headerMenuBtn');
     check('header menu opens its actions', await evaluate(() => document.getElementById('headerActions').getAttribute('data-open') === 'true'));
@@ -453,22 +572,130 @@ async function main() {
     await clickSelector('#headerMenuBtn');
     await clickSelector('#tabPlants');
     check('rail tabs show one group at a time on a phone', await evaluate(() => !document.getElementById('groupPlants').hidden && document.getElementById('groupSite').hidden));
+    check('choosing a tool group opens the sheet on a phone', await evaluate(() => document.getElementById('leftRail').getAttribute('data-collapsed') === 'false' && document.getElementById('sheetToggleBtn').textContent === 'Collapse tools'));
     await clickSelector('#sheetToggleBtn');
     check('tools collapse into a bottom sheet', await evaluate(() => document.getElementById('leftRail').getAttribute('data-collapsed') === 'true'));
     await clickSelector('#sheetToggleBtn');
     await shot('05-phone');
     await setViewport(1440, 900);
 
+    // A new project: typed site sizes, honest wording when runoff rises, every override key, keyboard-only creation
+    await clickSelector('#newProjectBtn');
+    await clickSelector('#confirmOkBtn');
+    await waitFor(() => text('#toastRegion'), (value) => value && value.includes('New project started'), 'the new project');
+    // The browser returns focus after the confirm dialog closes in a later task, which must land first.
+    await sleep(300);
+    await evaluate(() => document.getElementById('boundaryPolygonBtn').focus());
+    await key('Enter');
+    const boundaryDraft = await evaluate(() => document.activeElement.id === 'coordPoints' && document.getElementById('mapSvg').querySelectorAll('.draft').length === 1);
+    await key('Escape');
+    const escapedToButton = (await activeId()) === 'boundaryPolygonBtn';
+    await evaluate(() => document.getElementById('boundaryPolygonBtn').focus());
+    await key('Enter');
+    await key('Enter');
+    const keyBoundary = await settles(savedProject, (project) => project && project.site.boundary !== null && project.site.boundary.type === 'polygon', 'the boundary created by keyboard');
+    check('the site boundary can be drawn by keyboard, and Escape returns to its button', boundaryDraft && escapedToButton && keyBoundary, 'draft drawn with vertex focus ' + boundaryDraft + ', Escape back to the button ' + escapedToButton + ', boundary saved ' + keyBoundary);
+    await typeInto('#siteWidth', '10');
+    await typeInto('#siteHeight', '10');
+    await clickSelector('#createBoundaryBtn');
+    const smallSite = await waitFor(savedProject, (project) => project && project.site.boundary.type === 'rect' && project.site.boundary.w === 10000, 'the typed 10 m site');
+    check('a typed 10 by 10 m site is stored as 10000 mm a side and rasterizes to 100 m²', smallSite.site.boundary.w === 10000 && smallSite.site.boundary.h === 10000 && E.computeAll(smallSite).proposed.geometry.rasterSiteAreaM2 === 100, JSON.stringify(smallSite.site.boundary));
+    await typeInto('#siteWidth', '40');
+    await typeInto('#siteHeight', '25');
+    await clickSelector('#createBoundaryBtn');
+    const typedSite = await waitFor(savedProject, (project) => project && project.site.boundary.w === 40000, 'the typed 40 m site');
+    const typedCells = E.rasterizeProject(typedSite, 5).latticeCellCount;
+    const typedArea = E.computeAll(typedSite).proposed.geometry.rasterSiteAreaM2;
+    check('a typed 40 by 25 m site is stored as 40000 by 25000 mm and rasterizes to exactly 1000 m²', typedSite.site.boundary.h === 25000 && typedCells === 16000 && typedArea === 1000 && (await evaluate(() => document.getElementById('siteWidth').value)) === '40', JSON.stringify(typedSite.site.boundary) + ', ' + typedCells + ' cells, ' + typedArea + ' m²');
+
+    // A polygon clicked on the map with the pointer still finishes on Enter
+    await clickSelector('#drawSurfaceBtn');
+    await clickSelector('#toolPolygon');
+    const bareStage = await rect('#mapStage');
+    for (const [fx, fy] of [[0.2, 0.25], [0.4, 0.25], [0.4, 0.5], [0.2, 0.5]]) await click(bareStage.x + bareStage.w * fx, bareStage.y + bareStage.h * fy);
+    await key('Enter');
+    const clickedPolygon = await settles(savedProject, (project) => project && project.surfaces.some((item) => item.shape.type === 'polygon' && item.shape.points.length === 4 && item.shape.points[0].x < 14000), 'the polygon clicked with the pointer');
+    check('a polygon clicked on the map with the pointer finishes on Enter', clickedPolygon, JSON.stringify(((await savedProject()) || { surfaces: [] }).surfaces.map((item) => item.shape.type + ':' + (item.shape.points ? item.shape.points[0].x : item.shape.x))));
+
+    // A plan that paves turf raises runoff, and the cards must say so
+    await clickSelector('#drawSurfaceBtn');
+    await clickSelector('#toolRect');
+    await clickSelector('#surfacePhaseProposed');
+    await setSelect('#surfaceType', 'asphalt');
+    await clickSelector('#drawSurfaceBtn');
+    for (const [id, value] of [['#coordX', '5'], ['#coordY', '5'], ['#coordW', '20'], ['#coordH', '10']]) await typeInto(id, value);
+    await clickSelector('#applyCoordinatesBtn');
+    const paved = await waitFor(savedProject, (project) => project && project.surfaces.some((item) => item.surfaceType === 'asphalt' && item.shape.w === 20000 && item.shape.h === 10000), 'the proposed asphalt to be saved');
+    const pavedDelta = E.computeAll(paved).delta;
+    const runoffWording = await text('#cardRunoffDetail');
+    const peakWording = await text('#cardPeakDetail');
+    check('when a plan raises runoff and peak flow the cards state an increase, never a negative amount of less', pavedDelta.combinedRunoffVolumeReductionM3 < 0 && pavedDelta.rationalPeakFlowReductionM3s < 0 && /\d% more/.test(runoffWording) && !/less|-/.test(runoffWording) && /\d% more/.test(peakWording) && !/less|-/.test(peakWording), runoffWording + ' // ' + peakWording);
+
+    // Overrides: every key the editor offers must save, and what is saved must reach the results
+    const plainPeak = await text('#cardPeakValue');
+    await evaluate(() => { document.querySelector('#groupSettings details').open = true; });
+    const overrideGroups = ['rationalCByCoverKey', 'materialAbsorptanceBySurfaceType', 'groundEtCoefficientByCoverKey', 'seasonalFactorByHabit', 'leafOffShadeMultiplierByHabit', 'leafOffLeafFractionByHabit'];
+    const offeredKeys = [];
+    for (let group = 0; group < overrideGroups.length; group += 1) {
+      await setSelect('#overrideGroup', String(group));
+      offeredKeys.push(...(await evaluate(() => Array.from(document.getElementById('overrideKey').options).map((option) => option.value))).map((key) => [group, key]));
+    }
+    const unsaved = [];
+    for (const [group, key] of offeredKeys) {
+      await setSelect('#overrideGroup', String(group));
+      await setSelect('#overrideKey', key);
+      await typeInto('#overrideValue', '0.5');
+      await clickSelector('#overrideSetBtn');
+      if (!(await settles(savedProject, (project) => project && project.settings.modelOverrides[overrideGroups[group]][key] === 0.5, 'override ' + overrideGroups[group] + '.' + key))) unsaved.push(overrideGroups[group] + '.' + key);
+    }
+    check('every override key the editor offers saves, all ' + offeredKeys.length + ' across six groups', unsaved.length === 0 && offeredKeys.length === 28, unsaved.join(', ') || overrideGroups.map((name, group) => offeredKeys.filter(([offered]) => offered === group).length + ' ' + name).join(', '));
+    const peakWithOverrides = await text('#cardPeakValue');
+    const overriddenPeak = flow(E.computeAll(await savedProject()).proposed.stormwater.rationalPeakFlowM3s);
+    check('saved overrides reach the results, so the peak flow card equals an engine run on the saved plan', peakWithOverrides === overriddenPeak && peakWithOverrides !== plainPeak, plainPeak + ' before, ' + peakWithOverrides + ' with overrides');
+    await clickSelector('#resetOverridesBtn');
+    await waitFor(savedProject, (project) => project && overrideGroups.every((name) => Object.keys(project.settings.modelOverrides[name]).length === 0), 'overrides to reset');
+    check('Reset overrides to defaults clears every group and restores the result', (await text('#cardPeakValue')) === plainPeak);
+
+    // Keyboard-only creation: arm with Enter, type coordinates, create with Enter, cancel with Escape
+    await clickSelector('#surfacePhaseBaseline');
+    await setSelect('#surfaceType', 'concrete');
+    const beforeKeyboard = await optionCount();
+    await evaluate(() => document.getElementById('drawSurfaceBtn').focus());
+    await key('Enter');
+    const armed = await evaluate(() => ({ tool: document.querySelector('#mapToolbar [data-tool][aria-pressed="true"]').id, editor: !document.getElementById('coordinateEditor').hidden, cancel: !document.getElementById('cancelDrawBtn').hidden, draft: document.querySelectorAll('#mapSvg .draft').length }));
+    check('Enter on Draw surface starts a draft with visible coordinates and moves focus into them', armed.tool === 'toolRect' && armed.editor && armed.cancel && armed.draft === 1 && (await activeId()) === 'coordX', JSON.stringify(armed) + ', ' + await focusNote());
+    // Tab enters a field with its text selected, so a Shift+Tab and Tab pair re-enters the first field that way.
+    const focusInFields = () => evaluate(() => document.getElementById('coordinateFields').contains(document.activeElement));
+    await key('Tab', 8, 40);
+    await key('Tab', 0, 40);
+    for (const [value, last] of [['6', false], ['6', false], ['18', false], ['9', true]]) {
+      await cdp.send('Input.insertText', { text: value }, sid);
+      if (!last) await key('Tab', 0, 40);
+    }
+    await key('Enter');
+    const keySurface = await settles(savedProject, (project) => project && project.surfaces.some((item) => item.surfaceType === 'concrete' && item.shape.x === 6000 && item.shape.y === 6000 && item.shape.w === 18000 && item.shape.h === 9000), 'the surface created by keyboard');
+    check('typing coordinates and pressing Enter creates the surface without a pointer', keySurface && (await optionCount()) === beforeKeyboard + 1 && await focusInFields(), JSON.stringify(await draftState()));
+    // Two Enter presses place a tree at the drafted center of the 40 by 25 m site
+    await evaluate(() => document.getElementById('drawPlantingBtn').focus());
+    await key('Enter');
+    await key('Enter');
+    const keyPlanted = await settles(savedProject, (project) => project && project.plantings.some((item) => item.shape.cx === 20000 && item.shape.cy === 12500), 'the planting created by keyboard');
+    const keyTree = keyPlanted ? (await savedProject()).plantings.find((item) => item.shape.cx === 20000 && item.shape.cy === 12500) : null;
+    check('Enter on Draw planting and Enter again creates a tree that depaves the proposed pavement under it and stores its 1 m pit as 1000 mm', Boolean(keyTree) && keyTree.kind === 'tree' && keyTree.shape.type === 'circle' && keyTree.pitRadiusMm === 1000 && keyTree.groundAction === 'depave-plant' && await focusInFields(), JSON.stringify(keyTree && { kind: keyTree.kind, shape: keyTree.shape, pit: keyTree.pitRadiusMm, action: keyTree.groundAction }) + ', ' + JSON.stringify(await draftState()));
+    await evaluate(() => document.getElementById('drawPlantingBtn').focus());
+    await key('Enter');
+    await key('Escape');
+    check('Escape cancels a keyboard draft and returns focus to the draw button', await evaluate(() => document.getElementById('coordinateEditor').hidden && document.getElementById('cancelDrawBtn').hidden && document.querySelectorAll('#mapSvg .draft').length === 0) && (await activeId()) === 'drawPlantingBtn', await focusNote());
+    await clickSelector('#drawSurfaceBtn');
+    await evaluate(() => document.getElementById('toolPolygon').focus());
+    await key('Enter');
+    const vertexFocus = (await activeId()) === 'coordPoints';
+    await key('Enter');
+    const keyPolygon = await settles(savedProject, (project) => project && project.surfaces.filter((item) => item.shape.type === 'polygon' && item.shape.points.length === 4).length === 2, 'the polygon created by keyboard');
+    const savedShapes = ((await savedProject()) || { surfaces: [] }).surfaces.map((item) => item.shape.type + ':' + (item.shape.points ? item.shape.points.length : item.shape.w)).join(' ');
+    check('Enter on the Polygon tool opens a vertex editor that a second Enter finishes', vertexFocus && keyPolygon, 'vertex editor focused ' + vertexFocus + ', saved shapes ' + savedShapes);
+
     // The guided demo once more, with Tab and Enter only
-    const activeId = () => evaluate(() => (document.activeElement ? document.activeElement.id || document.activeElement.tagName.toLowerCase() : 'none'));
-    const focusNote = async () => 'focus is on ' + (await activeId());
-    const tabTo = async (id, limit) => {
-      for (let presses = 0; presses < limit; presses += 1) {
-        if ((await activeId()) === id) return presses;
-        await key('Tab', 0, 30);
-      }
-      return -1;
-    };
     // Chrome keeps tabbing from the last focused control, so the walk starts on the page's first tab stop.
     await evaluate(() => document.querySelector('.skip-link').focus());
     check('Judge demo is the next tab stop after the skip link', (await tabTo('judgeDemoBtn', 3)) >= 0, await focusNote());
@@ -497,6 +724,27 @@ async function main() {
     check('closing the export dialog returns focus to the guide', (await activeId()) === 'guideFinishBtn', await focusNote());
     await key('Enter');
     check('the guide closes by keyboard and focus returns to Judge demo', await evaluate(() => document.getElementById('guidePanel').hidden) && (await activeId()) === 'judgeDemoBtn', await focusNote());
+
+    // Escape on the guide, and Ctrl+Z inside and outside a text field
+    await evaluate(() => document.getElementById('judgeDemoBtn').focus());
+    await key('Enter');
+    await key('Enter');
+    await waitFor(() => evaluate(() => !document.getElementById('guidePanel').hidden), Boolean, 'the guide to reopen');
+    await key('Escape');
+    check('Escape closes the guide and returns focus to Judge demo', await evaluate(() => document.getElementById('guidePanel').hidden) && (await activeId()) === 'judgeDemoBtn', await focusNote());
+    const canopyBeforeFieldUndo = await text('#cardCanopyValue');
+    await evaluate(() => document.getElementById('projectName').focus());
+    await key('Tab', 8, 40);
+    await key('Tab', 0, 40);
+    await cdp.send('Input.insertText', { text: 'Typed by the smoke test' }, sid);
+    await key('z', 2);
+    const afterFieldUndo = await evaluate(() => ({ toast: document.getElementById('toastRegion').textContent }));
+    check('Ctrl+Z inside a text field never runs the plan level undo', !/Undid/.test(afterFieldUndo.toast) && (await text('#cardCanopyValue')) === canopyBeforeFieldUndo, canopyBeforeFieldUndo + ' before and after, toast ' + JSON.stringify(afterFieldUndo.toast));
+    await key('Tab');
+    await waitFor(savedProject, (project) => project && project.projectName === 'Typed by the smoke test', 'the typed name to be saved');
+    await evaluate(() => document.getElementById('judgeDemoBtn').focus());
+    await key('z', 2);
+    check('Ctrl+Z outside a text field still undoes the last plan change', await settles(savedProject, (project) => project && project.projectName !== 'Typed by the smoke test', 'undo of the name'), await text('#toastRegion'));
 
     check('no console errors, page errors, or failed requests', problems.length === 0, problems.join(' | '));
     exitCode = failures === 0 ? 0 : 1;

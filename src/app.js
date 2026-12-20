@@ -3141,8 +3141,16 @@
     return state.project.plantings.some((planting) => planting.id === 'demo-tree-large-1');
   }
 
+  function isPristineSample() {
+    try {
+      return E.serializeProject(state.project) === E.serializeProject(E.createDemoProject({ includeProposed: false }));
+    } catch (error) {
+      return false;
+    }
+  }
+
   function loadSampleBaseline() {
-    if (state.project.site.boundary && planApplied()) {
+    if (isPristineSample()) {
       fitView();
       return;
     }
@@ -3161,10 +3169,10 @@
     demo.plantings.filter((planting) => planting.phase === 'proposed').forEach((planting) => {
       if (!candidate.plantings.some((item) => item.id === planting.id)) candidate.plantings.push(clone(planting));
     });
-    if (commitCandidate(candidate)) {
-      toast('Proposed plan applied with 17 new plantings.');
-      setGuideStep(2);
-    }
+    if (!commitCandidate(candidate)) return false;
+    toast('Proposed plan applied with 17 new plantings.');
+    setGuideStep(2);
+    return true;
   }
 
   function setGuideStep(index) {
@@ -3184,19 +3192,25 @@
     renderMap();
   }
 
+  // Focus follows the guide for keyboard users, so its main action takes focus after each guide action.
+  function focusGuideAction() {
+    const target = ['applyPlanBtn', 'guideFinishBtn', 'guideNextBtn'].map((id) => $(id)).find((node) => !node.hidden);
+    if (target) target.focus();
+  }
+
   function openGuide() {
     const start = () => {
       guide = true;
       $('guidePanel').hidden = false;
       setGuideStep(0);
+      focusGuideAction();
       announce('Guided demo opened.');
     };
-    const isSample = !state.project.site.boundary || state.project.plantings.some((planting) => planting.id === 'demo-existing-redbud-1');
-    if (isSample) {
+    if (!state.project.site.boundary || isPristineSample()) {
       start();
       return;
     }
-    confirmAction('The guided demo uses the sample schoolyard. Replace your current plan? It stays available with Undo until you reload.', start);
+    confirmAction('The guided demo loads the sample schoolyard with its baseline only. Replace your current plan? It stays available with Undo until you reload.', start);
   }
 
   function closeGuide() {
@@ -3281,17 +3295,19 @@
       if (event.target === $('exportMenu')) $('exportMenu').close();
     });
     $('themeBtn').addEventListener('click', cycleTheme);
-    $('guideBackBtn').addEventListener('click', () => setGuideStep(guideStep - 1));
-    $('guideNextBtn').addEventListener('click', () => setGuideStep(guideStep + 1));
+    $('guideBackBtn').addEventListener('click', () => { setGuideStep(guideStep - 1); focusGuideAction(); });
+    $('guideNextBtn').addEventListener('click', () => { setGuideStep(guideStep + 1); focusGuideAction(); });
     $('guideFinishBtn').addEventListener('click', () => {
       setCompare(false);
       state.highlightedMetric = null;
       closeGuide();
+      $('judgeDemoBtn').focus();
       renderImpactCards();
       renderMap();
     });
-    $('applyPlanBtn').addEventListener('click', applyProposedPlan);
-    $('guideCloseBtn').addEventListener('click', closeGuide);
+    $('applyPlanBtn').addEventListener('click', () => { if (applyProposedPlan()) focusGuideAction(); });
+    $('guideCloseBtn').addEventListener('click', () => { closeGuide(); $('judgeDemoBtn').focus(); });
+    $('exportMenu').addEventListener('close', () => { if (guide) focusGuideAction(); });
   }
 
   function registerServiceWorker() {

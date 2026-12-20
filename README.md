@@ -67,7 +67,7 @@ Run the unit and engine tests with Node. They need no packages.
 node --test tests/leaf_city.test.mjs
 ```
 
-Run the browser verification. It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, checks that the console stays clean, and deletes its temporary files.
+Run the browser verification. It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, completes the guide with the keyboard alone, checks that the console stays clean, and deletes its temporary files.
 
 ```sh
 node tests/browser_smoke.mjs
@@ -94,4 +94,4 @@ The engine exports everything the specification requires. It also exports helper
 - `evapotranspirationLitersPerDay`, `latentEnergyKwhDay`, `zoneWaterDemand`, and `computeCostSchedule`.
 - `computeAll` also returns `plantingDetails` and a per scenario `cells` raster, which the map uses to draw surfaces, heat, stormwater, and highlights.
 
-The repository keeps two size limits, checked by the tests. The offline shell is under 400 KB and the whole repository is under 600 KB.
+The tests also check the size budget from the specification. The application files and the unit tests together stay below 500 KB uncompressed. The README and the browser verification script are not part of that total.

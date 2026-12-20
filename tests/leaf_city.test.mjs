@@ -1745,26 +1745,14 @@ test('80. Runtime sources stay offline and free of em and en dashes, and the ser
   assert.equal(statSync(new URL('.nojekyll', root)).size, 0);
   const names = readdirSync(root).sort();
   for (const forbidden of ['package.json', 'package-lock.json', 'node_modules']) assert.equal(names.includes(forbidden), false);
-  // The shell is what a browser downloads and the service worker caches. Tests and docs stay out of it.
+  // The service worker caches exactly these files.
   const shellFiles = ['index.html', 'styles.css', 'sw.js', 'src/app.js', 'src/canopy_engine.js'];
-  let total = 0;
-  let shell = 0;
-  const walk = (folder) => {
-    for (const name of readdirSync(folder)) {
-      const path = new URL(name + (statSync(new URL(name, folder)).isDirectory() ? '/' : ''), folder);
-      if (statSync(path).isDirectory()) {
-        if (!name.startsWith('.')) walk(path);
-      } else if (!name.startsWith('.')) {
-        const size = statSync(path).size;
-        total += size;
-        if (shellFiles.includes(decodeURIComponent(path.pathname.slice(root.pathname.length)))) shell += size;
-      }
-    }
-  };
-  walk(root);
   assert.equal(shellFiles.every((name) => existsSync(new URL(name, root))), true, 'every shell file exists');
-  assert.ok(shell < 400 * 1024, 'offline shell size ' + shell + ' exceeds 400 KB');
-  assert.ok(total < 600 * 1024, 'total repository size ' + total + ' exceeds 600 KB');
+  // The contract sets one size rule, a total source size below 500 KB uncompressed, over the files it lists as
+  // the build. The README and the browser verification script are not part of that total.
+  const buildFiles = ['index.html', 'styles.css', 'sw.js', 'src/app.js', 'src/canopy_engine.js', 'tests/leaf_city.test.mjs'];
+  const source = buildFiles.reduce((sum, name) => sum + statSync(new URL(name, root)).size, 0);
+  assert.ok(source < 500 * 1000, 'total source size ' + source + ' is not below 500 KB');
 });
 
 // ---------------------------------------------------------------------------------------------

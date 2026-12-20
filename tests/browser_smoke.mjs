@@ -6,7 +6,8 @@
  * drawing, editing, undo, units, themes, exports, project files, autosave, offline reload, print, reduced
  * motion, the responsive layouts, and a keyboard-only run of the guide all behave. The analysis year, typed
  * coordinates and site sizes, override keys, card labels, and keyboard-only creation are checked against the
- * engine, and text contrast is measured in both themes. Screenshots, the PDF, and downloads go to a temporary
+ * engine, text contrast is measured in both themes, and the Compare step layout, the folded plan notes, and
+ * the refusal message below the map tools are checked. Screenshots, the PDF, and downloads go to a temporary
  * folder that is deleted.
  *
  *   node tests/browser_smoke.mjs            run everything
@@ -359,7 +360,41 @@ async function main() {
     check('comparison chart draws paired bars for every measure', await evaluate(() => document.querySelectorAll('#compareChart rect.bar-proposed').length >= 6 && document.querySelectorAll('#compareChart text.bar-proposed-value').length === document.querySelectorAll('#compareChart text.bar-value').length / 2));
     check('planting day comparison sits beside the year selector', await evaluate(() => !document.getElementById('yearComparison').hidden && document.querySelectorAll('#yearComparison tr').length >= 5));
     await shot('02-desktop-compare');
+
+    // The Compare step keeps the four key numbers on screen without scrolling, with the plan notes folded
+    const keyNumbersOffScreen = () => evaluate(() => {
+      const panel = document.getElementById('evidencePanel').getBoundingClientRect();
+      return ['cardCanopyValue', 'cardCoolingValue', 'cardRunoffValue', 'cardBiodiversityValue'].filter((id) => {
+        const box = document.getElementById(id).getBoundingClientRect();
+        return box.top < panel.top || box.bottom > Math.min(panel.bottom, window.innerHeight);
+      });
+    });
+    const planNotes = () => evaluate(() => {
+      const details = document.querySelector('#warningStrip details');
+      return { open: details ? details.open : null, summary: details ? details.querySelector('summary').textContent : '', strip: Math.round(document.getElementById('warningStrip').getBoundingClientRect().height) };
+    });
+    const folded = await planNotes();
+    const off900 = await keyNumbersOffScreen();
+    check('after Apply plan at 1440 by 900 the four key numbers are on screen without scrolling, above the plan notes folded to one summary line', off900.length === 0 && folded.open === false && folded.strip < 120, 'off screen ' + JSON.stringify(off900) + ', notes ' + JSON.stringify(folded));
+    await clickSelector('#warningStrip summary');
+    const opened = await planNotes();
+    await clickSelector('#warningStrip summary');
+    const closedAgain = await planNotes();
+    check('the plan notes open from their summary line and fold again', opened.open === true && /^Hide the \d+ notes$/.test(opened.summary) && opened.strip > folded.strip && closedAgain.open === false && /^Show the \d+ notes$/.test(closedAgain.summary) && closedAgain.strip === folded.strip, opened.summary + ' at ' + opened.strip + ' px, then ' + closedAgain.summary + ' at ' + closedAgain.strip + ' px');
+    await setViewport(1440, 800);
+    await clickSelector('#guideBackBtn');
     await clickSelector('#guideNextBtn');
+    const off800 = await keyNumbersOffScreen();
+    check('the Compare step at 1440 by 800 keeps the same four numbers on screen without scrolling', off800.length === 0 && (await text('#guideStepLabel')) === 'Step 3 of 6', 'off screen ' + JSON.stringify(off800));
+    await shot('02b-desktop-compare-800');
+    await setViewport(1440, 900);
+    await clickSelector('#guideNextBtn');
+    const inspectNotes = await evaluate(() => {
+      const strip = document.getElementById('warningStrip').getBoundingClientRect();
+      const panel = document.getElementById('evidencePanel').getBoundingClientRect();
+      return { open: document.querySelector('#warningStrip details').open, inView: strip.top >= panel.top - 1 && strip.bottom <= panel.bottom + 1 };
+    });
+    check('the inspect step opens the plan notes once, in view', inspectNotes.open === true && inspectNotes.inView, JSON.stringify(inspectNotes));
     check('inspect step highlights the canopy card', await evaluate(() => document.getElementById('cardCanopy').getAttribute('aria-pressed') === 'true' && document.getElementById('cardCooling').getAttribute('aria-pressed') === 'false'));
     await clickSelector('#cardCooling');
     check('choosing another card moves the highlight', await evaluate(() => document.getElementById('cardCooling').getAttribute('aria-pressed') === 'true' && document.getElementById('cardCanopy').getAttribute('aria-pressed') === 'false' && document.getElementById('mapExplanation').textContent.includes('cooling')));
@@ -694,6 +729,49 @@ async function main() {
     const keyPolygon = await settles(savedProject, (project) => project && project.surfaces.filter((item) => item.shape.type === 'polygon' && item.shape.points.length === 4).length === 2, 'the polygon created by keyboard');
     const savedShapes = ((await savedProject()) || { surfaces: [] }).surfaces.map((item) => item.shape.type + ':' + (item.shape.points ? item.shape.points.length : item.shape.w)).join(' ');
     check('Enter on the Polygon tool opens a vertex editor that a second Enter finishes', vertexFocus && keyPolygon, 'vertex editor focused ' + vertexFocus + ', saved shapes ' + savedShapes);
+
+    // A refused creation: the message sits under the toolbar and never covers a map tool, the draft and its editor
+    // stay open for a correction, and the message can be dismissed
+    const refuseRect = async () => {
+      await clickSelector('#drawSurfaceBtn');
+      await clickSelector('#toolRect');
+      await typeInto('#coordX', '95');
+      await clickSelector('#applyCoordinatesBtn');
+    };
+    const refusalState = () => evaluate(() => {
+      const region = document.getElementById('validationRegion');
+      const box = (node) => node.getBoundingClientRect();
+      const message = region.hidden ? null : box(region);
+      const covered = Array.from(document.querySelectorAll('#mapToolbar .btn')).filter((button) => { const b = box(button); return message && message.left < b.right && message.right > b.left && message.top < b.bottom && message.bottom > b.top; }).map((button) => button.id);
+      const centre = (id) => { const b = box(document.getElementById(id)); const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return hit && hit.closest('button') ? hit.closest('button').id : null; };
+      return {
+        shown: !region.hidden, text: region.textContent.trim(), covered, hits: ['toolMeasure', 'toolRect', 'toolCircle', 'toolPolygon'].map(centre),
+        draft: document.querySelectorAll('#mapSvg .draft').length, editor: !document.getElementById('coordinateEditor').hidden, west: document.getElementById('coordX') ? document.getElementById('coordX').value : null,
+      };
+    });
+    await refuseRect();
+    const refused = await waitFor(refusalState, (value) => value.shown, 'the refusal message');
+    check('a refused change shows its message below the toolbar, so it covers no map tool and a pointer reaches Measure, Rectangle, Circle, and Polygon', refused.text.includes('not applied') && refused.covered.length === 0 && refused.hits.join() === 'toolMeasure,toolRect,toolCircle,toolPolygon', JSON.stringify(refused));
+    check('the refused draft stays on the map with its editor open and the typed coordinates kept', refused.draft === 1 && refused.editor && refused.west === '95', JSON.stringify(refused));
+    for (const [id, value] of [['#coordX', '30'], ['#coordY', '18'], ['#coordW', '8'], ['#coordH', '6']]) await typeInto(id, value);
+    await evaluate(() => document.getElementById('coordX').focus());
+    await key('Enter');
+    const corrected = await settles(savedProject, (project) => project && project.surfaces.some((item) => item.shape.type === 'rect' && item.shape.x === 30000 && item.shape.y === 18000 && item.shape.w === 8000 && item.shape.h === 6000), 'the corrected surface to be saved');
+    check('after a refusal, corrected coordinates and Enter create the surface and clear the message', corrected && await evaluate(() => document.getElementById('validationRegion').hidden), JSON.stringify(await draftState()));
+    // An exact half millimeter typed with a fourth decimal is stored half away from zero
+    await typeInto('#coordX', '30.5005');
+    await clickSelector('#applyCoordinatesBtn');
+    const tie = await settles(savedProject, (project) => project && project.surfaces.some((item) => item.shape.type === 'rect' && item.shape.x === 30501 && item.shape.y === 18000), 'the typed 30.5005 m to be stored as 30501 mm');
+    check('typing 30.5005 m stores 30501 mm, half away from zero', tie, 'field shows ' + (await evaluate(() => document.getElementById('coordX').value)));
+    await refuseRect();
+    await waitFor(refusalState, (value) => value.shown, 'the second refusal message');
+    await clickSelector('#validationRegion button');
+    check('the message can be dismissed, which hides it and returns focus to the open coordinate editor', await evaluate(() => document.getElementById('validationRegion').hidden && document.activeElement.id === 'coordX'), await focusNote());
+    await refuseRect();
+    await waitFor(refusalState, (value) => value.shown, 'the third refusal message');
+    const toolBefore = await evaluate(() => document.querySelector('#mapToolbar [data-tool][aria-pressed="true"]').id);
+    await clickSelector('#toolCircle');
+    check('while the message is shown a pointer click on the Circle tool still selects Circle', toolBefore === 'toolRect' && (await evaluate(() => document.querySelector('#mapToolbar [data-tool][aria-pressed="true"]').id)) === 'toolCircle', toolBefore + ' before the click, ' + await focusNote());
 
     // The guided demo once more, with Tab and Enter only
     // Chrome keeps tabbing from the last focused control, so the walk starts on the page's first tab stop.

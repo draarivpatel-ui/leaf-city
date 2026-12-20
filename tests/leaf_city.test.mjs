@@ -8,9 +8,9 @@ const E = require('../src/canopy_engine.js');
 
 const TOLERANCE = 1e-9;
 
-// ---------------------------------------------------------------------------------------------
+// --------------------
 // Helpers
-// ---------------------------------------------------------------------------------------------
+// --------------------
 
 function close(actual, expected, tolerance = TOLERANCE, label = '') {
   assert.ok(Number.isFinite(actual), 'expected a finite number, got ' + actual);
@@ -211,9 +211,9 @@ function demoResult() {
   return compute(E.createDemoProject());
 }
 
-// ---------------------------------------------------------------------------------------------
+// --------------------
 // 9.1 Units, validation, and deterministic primitives
-// ---------------------------------------------------------------------------------------------
+// --------------------
 
 test('1. saturated vapor pressure at 20 C is 2.338281270927 kPa', () => {
   close(E.saturatedVaporPressureKpa(20), 2.338281270927);
@@ -481,9 +481,9 @@ test('a named preset with an altered value is rejected and a null boundary is in
   assertInputError(() => E.validateProject(storm), 'storm.preset');
 });
 
-// ---------------------------------------------------------------------------------------------
+// --------------------
 // 9.2 Geometry and rasterization
-// ---------------------------------------------------------------------------------------------
+// --------------------
 
 test('9. A 10 m by 10 m site holds exactly 1600 cells and 100 square meters', () => {
   const project = E.validateProject(siteProject());
@@ -794,9 +794,9 @@ test('species mix shares are normalized once in sorted order and stay canonical'
   assertInputError(() => E.validateProject(tooLoose), 'plantings[0].speciesMix');
 });
 
-// ---------------------------------------------------------------------------------------------
+// --------------------
 // 9.3 Species, growth, and leaf area
-// ---------------------------------------------------------------------------------------------
+// --------------------
 
 test('23. Embedded species ids are unique and constant tables are deeply frozen', () => {
   const ids = E.SPECIES.map((species) => species.id);
@@ -914,9 +914,9 @@ test('effective species properties weight each field by share and resolve null f
   assert.equal(defaults.maintenanceHoursPerUnitYear, 0.5);
 });
 
-// ---------------------------------------------------------------------------------------------
+// --------------------
 // 9.4 Evapotranspiration and microclimate
-// ---------------------------------------------------------------------------------------------
+// --------------------
 
 test('32. The leaf-on deciduous seasonal factor is exactly 1', () => {
   assert.equal(E.seasonalFactorForHabit('deciduous', 'leaf-on', {}), 1);
@@ -1042,9 +1042,9 @@ test('45. Air temperature screening never exceeds 5 C', () => {
   close(half.centralC, 2.5);
 });
 
-// ---------------------------------------------------------------------------------------------
+// --------------------
 // 9.5 Stormwater and interception
-// ---------------------------------------------------------------------------------------------
+// --------------------
 
 test('46. SCS rainfall 50 mm on CN 98 gives 44.275842802069 mm', () => {
   close(E.scsRunoffDepthMm(50, 98), 44.275842802069);
@@ -1154,9 +1154,9 @@ test('leaf-off season reduces canopy interception through the leaf fraction', ()
   close(leafOff.baseline.canopy.leafAreaM2, leafOn.baseline.canopy.leafAreaM2 * 0.2, 1e-9);
 });
 
-// ---------------------------------------------------------------------------------------------
+// --------------------
 // 9.6 Biodiversity
-// ---------------------------------------------------------------------------------------------
+// --------------------
 
 const LIBRARY = E.SPECIES_BY_ID;
 const areas = (...rows) => rows.map(([speciesId, areaM2]) => ({ speciesId, areaM2 }));
@@ -1241,9 +1241,9 @@ test('biodiversity score stays inside 0 to 100 and the demo richness never drops
   assert.ok(early.proposed.canopy.canopyAreaM2 < result.proposed.canopy.canopyAreaM2);
 });
 
-// ---------------------------------------------------------------------------------------------
+// --------------------
 // 9.7 Water, maintenance, and budget
-// ---------------------------------------------------------------------------------------------
+// --------------------
 
 const CANONICAL_WATER = {
   et0DemandMmDay: 8,
@@ -1414,9 +1414,9 @@ test('the budget uses leaf-on coefficients whatever the comparison season, and c
   assert.equal(withExisting.totals.installationCostUnits, 0);
 });
 
-// ---------------------------------------------------------------------------------------------
+// --------------------
 // 9.8 State, demo, exports, offline shell, and copy constraints
-// ---------------------------------------------------------------------------------------------
+// --------------------
 
 test('77. JSON export round-trips canonical state and the metrics CSV follows its byte contract', () => {
   const demo = E.validateProject(E.createDemoProject());
@@ -1755,9 +1755,9 @@ test('80. Runtime sources stay offline and free of em and en dashes, and the ser
   assert.ok(source < 500 * 1000, 'total source size ' + source + ' is not below 500 KB');
 });
 
-// ---------------------------------------------------------------------------------------------
+// --------------------
 // Warnings, canonicalization, and reference image rules
-// ---------------------------------------------------------------------------------------------
+// --------------------
 
 test('roof conversion, building footprint change, and planting surface conflict warnings are explicit', () => {
   const roof = siteProject();
@@ -1923,9 +1923,9 @@ test('imports larger than 2 MiB of UTF-8 text are rejected before parsing', () =
   assert.equal(parsed, 0);
 });
 
-// ---------------------------------------------------------------------------------------------
+// --------------------
 // Page wiring that engine tests cannot see: typed lengths, the year control, override keys, theme contrast
-// ---------------------------------------------------------------------------------------------
+// --------------------
 
 const pageSource = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
@@ -1940,7 +1940,7 @@ test('the page stores typed lengths as whole millimeters rounded once, half away
   const table = declared(pageSource('src/app.js'), 'LENGTH');
   const build = (imperial) => new Function('isImperial', 'U', 'imperialRound', 'E', 'return ' + table)(() => imperial, E.UNITS, (value, increment) => Number(E.formatNumber(value, increment)), E);
   const metric = build(false);
-  assert.deepEqual([10, 1, 0.0005, 12.345, 0.0004, -2.5, -0.0005].map(metric.parse), [10000, 1000, 1, 12345, 0, -2500, -1]);
+  assert.deepEqual([10, 1, 0.0005, 12.345, 0.0004, -2.5, -0.0005, 0.5005, -0.5005].map(metric.parse), [10000, 1000, 1, 12345, 0, -2500, -1, 501, -501]);
   assert.equal(metric.show(metric.parse(10)), 10);
   const imperial = build(true);
   assert.deepEqual([10, 1, 2].map(imperial.parse), [3048, 305, 610]);

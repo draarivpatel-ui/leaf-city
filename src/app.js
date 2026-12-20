@@ -77,9 +77,9 @@
     held[keys[keys.length - 1]] = value;
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // State
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   const state = {
     project: E.createInitialState(),
@@ -103,6 +103,7 @@
     dragging: null,
     mix: [],
     startupNote: null,
+    notesOpen: false,
     saveTimer: null,
     storageWarned: false,
   };
@@ -116,15 +117,16 @@
     return colorCache[name];
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Units and formatting
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   const imperialRound = (value, increment) => Number(E.formatNumber(value, increment));
 
+  // The product is folded to a millionth of a millimeter first, so an exact tie such as 0.5005 m rounds half away from zero.
   const LENGTH = {
     show: (mm) => (isImperial() ? imperialRound(U.mmToFeet(mm), 0.01) : Number(E.formatNumber(mm / 1000, 0.001))),
-    parse: (value) => (isImperial() ? Math.floor(Math.abs(value * U.mmPerFoot) + 0.5) * Math.sign(value || 1) : Math.floor(Math.abs(value * 1000) + 0.5) * Math.sign(value || 1)),
+    parse: (value) => Math.floor((isImperial() ? Math.round(Math.abs(value * U.mmPerFoot) * 1e6) : Math.round(Math.abs(value * 1000) * 1e6)) / 1e6 + 0.5) * Math.sign(value || 1),
     unit: () => (isImperial() ? 'ft' : 'm'),
   };
   const ELEVATION = {
@@ -202,9 +204,9 @@
     return (percent === null ? format(Math.abs(reduction)) : num(Math.abs(percent), 0.1) + '%') + (reduction < 0 ? ' more' : ' less');
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Messages, validation, history, and the edit pipeline
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   function toast(message, kind) {
     const region = $('toastRegion');
@@ -235,14 +237,28 @@
     const region = $('validationRegion');
     clear(region);
     region.hidden = false;
-    region.append(el('strong', { text: 'That change was not applied. ' }), error.message);
-    if (error.field) region.append(' ', el('code', { text: error.field }));
+    const message = el('p');
+    message.append(el('strong', { text: 'That change was not applied. ' }), error.message);
+    if (error.field) message.append(' ', el('code', { text: error.field }));
+    region.append(message, el('button', { class: 'btn btn-quiet', type: 'button', text: 'Dismiss', on: { click: dismissValidation } }));
     document.querySelectorAll('[aria-invalid="true"]').forEach((node) => node.removeAttribute('aria-invalid'));
     const target = control || controlForField(error.field);
     if (target && typeof target.focus === 'function') {
       target.setAttribute('aria-invalid', 'true');
       target.focus();
     }
+    region.scrollIntoView({ block: 'nearest' });
+  }
+
+  // Dismissing hides the message and leaves the field's own error state until it is edited or the next change applies.
+  // Focus leaves with the button, so it moves on to the open coordinate editor, or to the Select tool.
+  function dismissValidation() {
+    const region = $('validationRegion');
+    const held = region.contains(document.activeElement);
+    region.hidden = true;
+    clear(region);
+    const next = $('coordinateEditor').hidden ? $('toolSelect') : $('coordinateFields').querySelector('input, textarea');
+    if (held && next) next.focus();
   }
 
   // Maps an engine field path back to the control that edits it, when one exists.
@@ -358,9 +374,9 @@
     return E.nextId(state.project.plantings.map((item) => item.id), ids, 'plant-');
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Map view
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   const view = { scale: 1, ox: 0, oy: 0, width: 0, height: 0, worldW: 40000, worldH: 25000, fitted: false };
 
@@ -466,9 +482,9 @@
     return pointInPolygon(shape.points, x, y);
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Canvas layers built from the engine raster
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   const layerCache = { result: null, theme: '', base: null, heat: null, storm: null, metric: null, highlight: null };
 
@@ -690,9 +706,9 @@
     if (state.layers.canopy) drawCanopy(ctx);
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Vector overlay
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   function isSelected(kind, id) {
     return state.selection !== null && state.selection.kind === kind && state.selection.id === id;
@@ -852,9 +868,9 @@
     addLabel(svg, x, y - 16, 'N', { 'text-anchor': 'middle', 'font-size': 11 });
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Draft, measure, hit testing, and dragging
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   function translateShape(shape, dx, dy) {
     if (shape.type === 'rect') return { type: 'rect', x: shape.x + dx, y: shape.y + dy, w: shape.w, h: shape.h };
@@ -1053,9 +1069,9 @@
     }
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Pointer and keyboard tools
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   function renderMap() {
     renderCanvas();
@@ -1407,9 +1423,9 @@
     }
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Creating objects and the coordinate editor
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   // Pavement is read from the proposed plan before any planting converts it, which is the cover the engine
   // checks. A planting drafted over a proposed surface therefore depaves like one over existing pavement.
@@ -1500,7 +1516,10 @@
       candidate.plantings.push(created);
     }
     if (!commitCandidate(candidate)) {
+      // The refused draft stays on the map with its editor open, so its coordinates can be corrected and Enter tries again.
+      state.draft = draft;
       renderMap();
+      renderInspector();
       return false;
     }
     if (created) {
@@ -1630,9 +1649,9 @@
     if (commitCandidate(candidate)) toast('Crown reset to the species default for ' + speciesMap()[target.speciesMix[0].speciesId].commonName + '.');
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Reference image and two point calibration
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   function revokeReferenceUrl() {
     if (state.reference.url) URL.revokeObjectURL(state.reference.url);
@@ -1833,9 +1852,9 @@
     });
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Plan rail
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   const FIELD_BINDINGS = [
     { id: 'projectName', path: 'projectName', kind: 'text' },
@@ -2075,9 +2094,9 @@
     });
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Species, planting controls, and the custom species dialog
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   const GROUND_ACTION_LABELS = {
     none: 'None, straight into the ground as it is',
@@ -2678,9 +2697,9 @@
     }
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Evidence panel
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   const METRIC_EXPLANATIONS = {
     canopy: 'Highlighted cells lie under at least one tree or shrub crown in the proposed plan at the analysis year.',
@@ -2992,12 +3011,26 @@
       list.append(item);
     });
     if (warnings.length > 6) list.append(el('li', { text: 'And ' + (warnings.length - 6) + ' more. The Markdown report lists every note.' }));
-    strip.append(list);
+    // The notes fold to their summary line until they are opened, so the impact cards stay in view below them.
+    const notes = el('details', { class: 'table-details', open: state.notesOpen });
+    const toggle = el('summary');
+    const readToggle = () => (notes.open ? 'Hide the ' : 'Show the ') + warnings.length + (warnings.length === 1 ? ' note' : ' notes');
+    toggle.textContent = readToggle();
+    notes.addEventListener('toggle', () => { state.notesOpen = notes.open; toggle.textContent = readToggle(); });
+    notes.append(toggle, list);
+    strip.append(notes);
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // The guide folds the plan notes for its comparison step and opens them once at its Inspect step.
+  function setNotesOpen(open) {
+    state.notesOpen = open;
+    const notes = $('warningStrip').querySelector('details');
+    if (notes) notes.open = open;
+  }
+
+  // --------------------
   // Exports, print, compare, and theme
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   function fileSafeName() {
     const cleaned = (state.project.projectName || 'leaf-city-plan').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -3170,9 +3203,9 @@
     else if (typeof media.addListener === 'function') media.addListener(onChange);
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Judge demo guide
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   function openMethods() {
     const first = document.querySelector('.evidence-panel .methods');
@@ -3218,8 +3251,13 @@
       ],
       enter: () => {
         setCompare(true);
+        setNotesOpen(false);
         $('compareSection').scrollIntoView({ block: 'nearest' });
         $('yearComparison').scrollIntoView({ block: 'nearest' });
+        // The bars take the panel below the impact cards and never scroll the cards out of it.
+        const panel = $('evidencePanel');
+        const lift = $('impactCards').getBoundingClientRect().top - panel.getBoundingClientRect().top;
+        if (lift < 0) panel.scrollTop += lift;
       },
     },
     {
@@ -3230,6 +3268,8 @@
       ],
       enter: () => {
         state.highlightedMetric = 'canopy';
+        setNotesOpen(true);
+        $('warningStrip').scrollIntoView({ block: 'nearest' });
         $('mapStage').scrollIntoView({ block: 'nearest' });
       },
     },
@@ -3333,9 +3373,9 @@
     $('guidePanel').hidden = true;
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
   // Rendering everything and starting the app
-  // ---------------------------------------------------------------------------------------------
+  // --------------------
 
   let refreshOverrides = () => {};
 

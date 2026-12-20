@@ -201,6 +201,7 @@
       <div class="map-stage" id="mapStage">
         <canvas id="mapCanvas" width="800" height="500" aria-hidden="true"></canvas>
         <svg id="mapSvg" viewBox="0 0 800 500" role="img" aria-label="Site plan drawing"></svg>
+        <div id="validationRegion" class="validation-region" role="alert" hidden></div>
         <div id="toastRegion" class="toast-region" aria-live="polite" hidden></div>
       </div>
       <div class="map-status">
@@ -279,7 +280,6 @@
     </aside>
   </main>
 
-  <div id="validationRegion" class="validation-region" role="alert" hidden></div>
   <div id="metricsLiveRegion" class="visually-hidden" aria-live="polite"></div>
 
   <dialog id="exportMenu" class="menu-dialog" aria-labelledby="exportHeading">

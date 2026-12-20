@@ -186,7 +186,7 @@ a {
   transform: none;
 }
 
-/* Controls ------------------------------------------------------------------------------------ */
+/* Controls */
 
 .btn {
   display: inline-flex;
@@ -431,7 +431,7 @@ select[aria-invalid="true"] {
   font-size: 13px;
 }
 
-/* Header and layout --------------------------------------------------------------------------- */
+/* Header and layout */
 
 .app-header {
   position: sticky;
@@ -520,7 +520,7 @@ select[aria-invalid="true"] {
   margin-bottom: 8px;
 }
 
-/* Map ------------------------------------------------------------------------------------------ */
+/* Map */
 
 .map-workspace {
   display: flex;
@@ -725,7 +725,7 @@ select[aria-invalid="true"] {
   font-size: 13px;
 }
 
-/* Evidence ------------------------------------------------------------------------------------- */
+/* Evidence */
 
 .evidence-panel {
   overflow: auto;
@@ -763,6 +763,15 @@ select[aria-invalid="true"] {
 .warning-strip code {
   font-family: var(--font-mono);
   font-size: 12px;
+}
+
+.warning-strip .table-details {
+  margin-top: 4px;
+}
+
+.warning-strip details summary {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .impact-cards {
@@ -968,7 +977,7 @@ th.num {
   margin: 4px 0 8px;
 }
 
-/* Dialogs, guide, toasts, validation ----------------------------------------------------------- */
+/* Dialogs, guide, toasts, validation */
 
 dialog {
   margin: auto;
@@ -1098,14 +1107,19 @@ dialog h2 {
   border-left-color: var(--warning);
 }
 
+/* Sits at the top of the map, under the toolbar, so it never covers a map tool. */
 .validation-region {
-  position: fixed;
-  top: calc(var(--header-height) + 8px);
+  position: absolute;
+  top: 8px;
   left: 50%;
-  z-index: 45;
+  z-index: 4;
   transform: translateX(-50%);
-  width: min(560px, calc(100vw - 24px));
+  display: flex;
+  align-items: flex-start;
+  gap: 4px 12px;
+  width: min(560px, calc(100% - 16px));
   padding: 10px 12px;
+  scroll-margin-top: calc(var(--header-height) + 8px);
   background: var(--danger-bg);
   color: var(--danger);
   border: 1px solid var(--danger);
@@ -1114,12 +1128,16 @@ dialog h2 {
   font-size: 13px;
 }
 
+.validation-region p {
+  flex: 1;
+}
+
 .validation-region code {
   font-family: var(--font-mono);
   font-size: 12px;
 }
 
-/* Print report. Light on white in both themes. ------------------------------------------------- */
+/* Print report. Light on white in both themes. */
 
 .print-report {
   display: none;
@@ -1236,7 +1254,7 @@ dialog h2 {
   }
 }
 
-/* Responsive layouts --------------------------------------------------------------------------- */
+/* Responsive layouts */
 
 @media (max-width: 1179px) {
   :root {

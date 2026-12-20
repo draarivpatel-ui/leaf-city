@@ -1,0 +1,97 @@
+# Leaf City
+
+Leaf City is an offline planning tool that shows what changes when a paved or turf space is planted instead. You draw a site, its existing surfaces and trees, and a proposed plan. The map, the impact cards, the comparison chart, the bloom calendar, and the water budget update together from one deterministic engine.
+
+It has no framework, no build step, no package, no font download, and no network calls. Everything runs in the browser.
+
+## Open it
+
+- Double click `index.html`, or serve the folder with any static server, for example `python3 -m http.server`.
+- Offline reload, autosave, and the reference image loader need `http://localhost` or `https`. Opening the file directly still runs every calculation and export.
+- On the first visit Leaf City loads a fictional sample schoolyard. Choose **Judge demo** for a six step guide, which reaches the before and after comparison in three clicks.
+
+## What you can do
+
+- Draw a rectangular or polygon site, then surfaces and plantings with the rectangle, circle, and polygon tools.
+- Move and resize any shape on the map, or type exact coordinates. Trees store their mature crown, and **Reset to species crown** restores the species default.
+- Choose from thirteen built in species or add your own with transparent numeric defaults.
+- Load a local reference image, calibrate its scale with two clicks and a known length, and adjust its opacity, offset, and rotation. The image never leaves your device and is never written into the project file.
+- Edit the climate, the storm, the soil group, the analysis year, and the model coefficients.
+- Highlight the cells behind each impact number, compare existing and proposed values, and read planting day beside the analysis year.
+- Export a metrics CSV, a plantings CSV, a Markdown report, a project JSON file, or a printable page.
+- Switch between automatic, light, and dark themes, and between metric and imperial units.
+
+## How the model works
+
+The engine in `src/canopy_engine.js` holds every calculation. The page only displays what it returns.
+
+**Geometry.** Shapes are stored in whole millimeters and sampled on a 0.25 m grid of cell centers. Each included cell counts as 0.0625 m². A proposed tree stores its mature crown. At an earlier analysis year its radius shrinks by a fixed growth fraction, which is a planning assumption and not a growth law.
+
+**Plant water use and cooling.** Daily reference evapotranspiration comes from the FAO-56 Penman-Monteith equation. Plant water use equals reference evapotranspiration times a crop coefficient. Latent cooling is the energy equivalent of the water evaporated. It is not a predicted air temperature.
+
+**Surface and air temperature.** A hardscape cell under canopy is credited up to 25 °C of surface cooling, scaled by effective shade, material absorptance, and a net radiation proxy. Air temperature screening is capped inside the 1 to 5 °C range reported by the US EPA. The two estimates are kept separate and are never added.
+
+**Stormwater.** Runoff volume uses the NRCS curve number method with an area weighted composite curve number. Peak flow uses the Rational Method. Canopy interception is credited only over connected impervious cover.
+
+**Biodiversity.** A habitat influence index from 0 to 100 combines species richness, Shannon evenness, native share, bloom continuity, represented layers, and pollinator value.
+
+**Water and maintenance budget.** A design day climate held constant across the growing season, effective rainfall as one fraction, establishment multipliers, and expected loss fractions. Cost units stay generic until you enter a labor rate and a water price.
+
+Every number in the app carries one of three labels.
+
+| Label | Meaning |
+| --- | --- |
+| Published equation | A standard equation applied as published, such as Penman-Monteith or the curve number method |
+| Source-calibrated estimate | A transparent screening function bounded or informed by a public reference, such as shaded surface cooling |
+| Planning assumption | A default chosen for planning, such as growth fractions, loss rates, or storm presets |
+
+The Methods section in the app states each source and what the model leaves out. Slope, drainage networks, wall shading, day by day weather, and local prices are not modeled. Storm presets are illustrative and are not local design values. Leaf City does not replace a professional site assessment.
+
+## Files
+
+| Path | Purpose |
+| --- | --- |
+| `index.html` | Page structure |
+| `styles.css` | Themes, layouts, motion, and print rules |
+| `src/canopy_engine.js` | Deterministic engine and exports |
+| `src/app.js` | Map, tools, panels, guide, storage, and theme |
+| `sw.js` | Service worker that caches the shell for offline use |
+| `tests/leaf_city.test.mjs` | Unit and engine tests |
+| `tests/browser_smoke.mjs` | Headless browser verification |
+
+## Verify the build
+
+Run the unit and engine tests with Node. They need no packages.
+
+```sh
+node --test tests/leaf_city.test.mjs
+```
+
+Run the browser verification. It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, checks that the console stays clean, and deletes its temporary files.
+
+```sh
+node tests/browser_smoke.mjs
+```
+
+The demo plan reproduces these reference values at analysis year 5, and the tests check each one.
+
+| Measure | Existing | Proposed |
+| --- | --- | --- |
+| Canopy cover | 129.5 m² | 1689.875 m² |
+| Impervious area | 1550 m² | 1250 m² |
+| Combined runoff for the design storm | 124.902 m³ | 97.437 m³ |
+| Mean surface cooling over pavement and roof | 0.03 °C | 5.45 °C |
+| Biodiversity index | 56.97 | 84.29 |
+| Species richness | 2 | 12 |
+| Plant water use per day | 14131 L | 16723 L |
+
+## Engine surface beyond the minimum
+
+The engine exports everything the specification requires. It also exports helpers that the page and the tests use directly.
+
+- Constants `UNITS`, `SPECIES_BY_ID`, `METHOD_LABELS`, `SPECIES_NATIVE_TAGS`, and `HYDROZONES`.
+- `nextId`, `speciesLibrary`, `isNativeForRegion`, `hydrozoneForKc`, `resolveSpeciesDefaults`, `plantingModel`, `formatNumber`, `formatExportNumber`, `idealShapeAreaM2`, `shapeBounds`, `countShapeCells`, and `inputError`.
+- `evapotranspirationLitersPerDay`, `latentEnergyKwhDay`, `zoneWaterDemand`, and `computeCostSchedule`.
+- `computeAll` also returns `plantingDetails` and a per scenario `cells` raster, which the map uses to draw surfaces, heat, stormwater, and highlights.
+
+The repository keeps two size limits, checked by the tests. The offline shell is under 400 KB and the whole repository is under 600 KB.

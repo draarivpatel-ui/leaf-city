@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leaf City</title>
+  <meta name="description" content="Leaf City is an offline planning tool that shows what changes when a paved or turf space is planted instead.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3C9 8 5 13 5 19a11 11 0 0 0 22 0c0-6-4-11-11-16z' fill='%232e7d4f'/%3E%3Cpath d='M16 9v19' stroke='%23fffdf8' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css?shell=1">
+  <script defer src="./src/canopy_engine.js?shell=1"></script>
+  <script defer src="./src/app.js?shell=1"></script>
+</head>
+<body>
+  <a class="skip-link" href="#evidencePanel">Skip to results</a>
+  <header class="app-header">
+    <h1 class="app-title">Leaf City</h1>
+    <button id="headerMenuBtn" class="btn btn-quiet header-menu-btn" type="button" aria-expanded="false" aria-controls="headerActions">Menu</button>
+    <div class="header-actions" id="headerActions">
+      <button id="judgeDemoBtn" class="btn btn-primary" type="button">Judge demo</button>
+      <button id="compareBtn" class="btn" type="button" aria-pressed="false">Compare</button>
+      <button id="exportBtn" class="btn" type="button" aria-haspopup="dialog">Export</button>
+      <button id="themeBtn" class="btn" type="button"><span>Theme</span> <span class="btn-state" id="themeState">Auto</span></button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside id="leftRail" class="left-rail" aria-label="Plan tools">
+      <div class="sheet-bar">
+        <div class="rail-tabs" role="tablist" aria-label="Tool groups">
+          <button class="rail-tab" id="tabSite" type="button" role="tab" aria-selected="true" aria-controls="groupSite">Site</button>
+          <button class="rail-tab" id="tabSurfaces" type="button" role="tab" aria-selected="false" aria-controls="groupSurfaces" tabindex="-1">Surfaces</button>
+          <button class="rail-tab" id="tabPlants" type="button" role="tab" aria-selected="false" aria-controls="groupPlants" tabindex="-1">Plants</button>
+          <button class="rail-tab" id="tabClimate" type="button" role="tab" aria-selected="false" aria-controls="groupClimate" tabindex="-1">Climate</button>
+          <button class="rail-tab" id="tabSettings" type="button" role="tab" aria-selected="false" aria-controls="groupSettings" tabindex="-1">Plan</button>
+        </div>
+        <button id="sheetToggleBtn" class="btn btn-quiet" type="button" aria-expanded="true" aria-controls="railBody">Collapse tools</button>
+      </div>
+      <div class="rail-body" id="railBody">
+        <section class="rail-group" id="groupSite" role="tabpanel" aria-labelledby="tabSite">
+          <h2>Site</h2>
+          <div class="field-row">
+            <div class="field"><label for="siteWidth">Site width</label><input id="siteWidth" type="number" min="1" step="0.25" value="40"><span class="unit-note" data-unit="length"></span></div>
+            <div class="field"><label for="siteHeight">Site height</label><input id="siteHeight" type="number" min="1" step="0.25" value="25"><span class="unit-note" data-unit="length"></span></div>
+          </div>
+          <div class="button-row">
+            <button id="createBoundaryBtn" class="btn" type="button">Draw rectangular site</button>
+            <button id="boundaryPolygonBtn" class="btn" type="button">Draw boundary polygon</button>
+          </div>
+          <div class="field"><label for="projectName">Project name</label><input id="projectName" type="text" maxlength="80" autocomplete="off"></div>
+          <div class="field"><label for="soilGroup">Hydrologic soil group</label><select id="soilGroup"><option value="A">A, deep sand or gravel, high infiltration</option><option value="B">B, moderate infiltration</option><option value="C">C, slow infiltration</option><option value="D">D, very slow infiltration</option></select></div>
+          <div class="field"><label for="defaultGround">Existing ground everywhere else</label><select id="defaultGround"></select></div>
+          <div class="field"><label for="regionTag">Region for native status</label><select id="regionTag"><option value="na-east">Eastern North America</option><option value="na-central">Central North America</option><option value="na-southeast">Southeastern North America</option><option value="na-south-central">South central North America</option><option value="custom-native">Custom, mark species by hand</option></select></div>
+          <div class="field"><label for="displayUnits">Display units</label><select id="displayUnits"><option value="metric">Metric</option><option value="imperial">Imperial</option></select></div>
+          <details class="rail-details">
+            <summary>Reference image</summary>
+            <p class="hint">A PNG, JPEG, or WebP image up to 10 MiB and 6000 px. It stays on this device and is never saved into the project file.</p>
+            <div class="field"><label for="referenceImageInput">Image file</label><input id="referenceImageInput" type="file" accept="image/png,image/jpeg,image/webp"></div>
+            <div class="field"><label for="referenceOpacity">Image opacity</label><input id="referenceOpacity" type="range" min="0" max="1" step="0.05"></div>
+            <div class="button-row">
+              <button id="calibrateScaleBtn" class="btn" type="button">Calibrate scale</button>
+              <button id="clearReferenceBtn" class="btn" type="button">Clear image</button>
+            </div>
+            <div class="field-row">
+              <div class="field"><label for="scaleDistance">Line length</label><input id="scaleDistance" type="number" min="0.001" max="1000" step="0.001"><span class="unit-note" data-unit="length"></span></div>
+              <div class="field"><label for="referenceRotation">Rotation</label><input id="referenceRotation" type="number" min="0" max="359.9" step="0.1"><span class="unit-note">degrees</span></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label for="referenceOffsetX">Center east</label><input id="referenceOffsetX" type="number" step="0.5"><span class="unit-note" data-unit="length"></span></div>
+              <div class="field"><label for="referenceOffsetY">Center north</label><input id="referenceOffsetY" type="number" step="0.5"><span class="unit-note" data-unit="length"></span></div>
+            </div>
+            <p class="hint" id="referenceStatus" role="status">No image loaded.</p>
+          </details>
+          <div class="button-row">
+            <button id="newProjectBtn" class="btn" type="button">New project</button>
+            <button id="openProjectBtn" class="btn" type="button">Open project JSON</button>
+          </div>
+        </section>
+
+        <section class="rail-group" id="groupSurfaces" role="tabpanel" aria-labelledby="tabSurfaces" hidden>
+          <h2>Surfaces</h2>
+          <fieldset class="field"><legend>Surface phase</legend>
+            <label class="choice"><input type="radio" name="surfacePhase" id="surfacePhaseBaseline" value="baseline" checked> Existing</label>
+            <label class="choice"><input type="radio" name="surfacePhase" id="surfacePhaseProposed" value="proposed"> Proposed replacement</label>
+          </fieldset>
+          <div class="field"><label for="surfaceType">Surface type</label><select id="surfaceType"></select></div>
+          <p class="hint">Draw with the rectangle, circle, or polygon map tool. Later surfaces override earlier ones.</p>
+          <div class="button-row"><button id="drawSurfaceBtn" class="btn btn-primary" type="button">Draw surface</button></div>
+        </section>
+
+        <section class="rail-group" id="groupPlants" role="tabpanel" aria-labelledby="tabPlants" hidden>
+          <h2>Plants</h2>
+          <fieldset class="field"><legend>Planting kind</legend>
+            <label class="choice"><input type="radio" name="plantKind" id="kindTree" value="tree" checked> Tree</label>
+            <label class="choice"><input type="radio" name="plantKind" id="kindShrub" value="shrub-mass"> Shrub mass</label>
+            <label class="choice"><input type="radio" name="plantKind" id="kindBed" value="herb-bed"> Native meadow or pollinator bed</label>
+          </fieldset>
+          <fieldset class="field"><legend>Planting phase</legend>
+            <label class="choice"><input type="radio" name="plantPhase" id="plantPhaseBaseline" value="baseline"> Existing</label>
+            <label class="choice"><input type="radio" name="plantPhase" id="plantPhaseProposed" value="proposed" checked> Proposed</label>
+          </fieldset>
+          <div class="field" id="treeSpeciesField"><label for="treeSpecies">Tree species</label><select id="treeSpecies"></select></div>
+          <div id="mixEditor" hidden>
+            <p class="hint">Species shares must add up to 100 percent.</p>
+            <div id="mixRows"></div>
+            <div class="button-row"><button id="addMixRowBtn" class="btn" type="button">Add species</button><span class="hint" id="mixSum" role="status"></span></div>
+          </div>
+          <div class="field" id="bedShapeField" hidden><label for="bedShape">Shape for shrubs and beds</label><select id="bedShape"><option value="rect">Rectangle</option><option value="circle">Circle</option><option value="polygon">Polygon</option></select></div>
+          <div class="field"><label for="groundAction">Planting action</label><select id="groundAction"></select></div>
+          <div class="field" id="pitRadiusField" hidden><label for="pitRadiusM">Planting pit radius</label><input id="pitRadiusM" type="number" min="0.05" max="2.5" step="0.05" value="1"><span class="unit-note" data-unit="length"></span></div>
+          <div class="button-row"><button id="drawPlantingBtn" class="btn btn-primary" type="button">Draw planting</button></div>
+          <details class="rail-details">
+            <summary>Species library</summary>
+            <div class="field"><label for="librarySpecies">Species</label><select id="librarySpecies"></select></div>
+            <dl class="species-facts" id="speciesFacts"></dl>
+            <div class="button-row">
+              <button id="copySpeciesBtn" class="btn" type="button">Copy as custom</button>
+              <button id="editSpeciesBtn" class="btn" type="button" hidden>Edit custom</button>
+            </div>
+            <div id="customSpeciesList" class="chip-list"></div>
+          </details>
+        </section>
+
+        <section class="rail-group" id="groupClimate" role="tabpanel" aria-labelledby="tabClimate" hidden>
+          <h2>Climate and storm</h2>
+          <div class="field"><label for="climatePreset">Climate preset</label><select id="climatePreset"><option value="hot-humid">Hot humid</option><option value="hot-dry">Hot dry</option><option value="mild-humid">Mild humid</option><option value="cool-bright">Cool bright</option><option value="custom">Custom</option></select></div>
+          <fieldset class="field"><legend>Season</legend>
+            <label class="choice"><input type="radio" name="season" id="seasonLeafOn" value="leaf-on" checked> Leaf on, summer</label>
+            <label class="choice"><input type="radio" name="season" id="seasonLeafOff" value="leaf-off"> Leaf off, winter</label>
+          </fieldset>
+          <p class="hint">Presets are generic archetypes, not weather records. Editing a value switches the preset to custom.</p>
+          <div class="field-row">
+            <div class="field"><label for="climateTmax">Daily maximum</label><input id="climateTmax" type="number" step="0.1"><span class="unit-note" data-unit="temp"></span></div>
+            <div class="field"><label for="climateTmin">Daily minimum</label><input id="climateTmin" type="number" step="0.1"><span class="unit-note" data-unit="temp"></span></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="climateRhMax">Maximum humidity</label><input id="climateRhMax" type="number" min="0" max="100" step="1"><span class="unit-note">percent</span></div>
+            <div class="field"><label for="climateRhMin">Minimum humidity</label><input id="climateRhMin" type="number" min="0" max="100" step="1"><span class="unit-note">percent</span></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="climateWind">Wind at 2 m</label><input id="climateWind" type="number" min="0" step="0.1"><span class="unit-note" data-unit="speed"></span></div>
+            <div class="field"><label for="climateRadiation">Net radiation</label><input id="climateRadiation" type="number" step="0.5"><span class="unit-note">MJ/m²/day</span></div>
+          </div>
+          <div class="field"><label for="climateElevation">Elevation</label><input id="climateElevation" type="number" step="10"><span class="unit-note" data-unit="length"></span></div>
+          <div class="field"><label for="stormPreset">Storm preset</label><select id="stormPreset"><option value="small-steady-rain">Small steady rain</option><option value="long-rain">Long rain</option><option value="design-storm">Design storm</option><option value="cloudburst">Cloudburst</option><option value="custom">Custom</option></select></div>
+          <div class="field-row">
+            <div class="field"><label for="stormRainfall">Event rainfall depth</label><input id="stormRainfall" type="number" min="0" step="1"><span class="unit-note" data-unit="depth"></span></div>
+            <div class="field"><label for="stormIntensity">Intensity at time of concentration</label><input id="stormIntensity" type="number" min="0" step="1"><span class="unit-note" data-unit="intensity"></span></div>
+          </div>
+          <div class="field"><label for="stormDuration">Duration, consistency check only</label><input id="stormDuration" type="number" min="0.1" step="0.5"><span class="unit-note">hours</span></div>
+        </section>
+
+        <section class="rail-group" id="groupSettings" role="tabpanel" aria-labelledby="tabSettings" hidden>
+          <h2>Plan settings</h2>
+          <div class="field"><label for="analysisYear">Analysis year, an established growth scenario</label><select id="analysisYear"><option value="0">0, planting day</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5" selected>5</option><option value="10">10</option></select></div>
+          <div id="yearComparison" class="year-comparison" hidden></div>
+          <div class="field-row">
+            <div class="field"><label for="irrigationEfficiency">Irrigation efficiency</label><input id="irrigationEfficiency" type="number" min="0.01" max="1" step="0.05"></div>
+            <div class="field"><label for="effectiveRainFraction">Effective rainfall fraction</label><input id="effectiveRainFraction" type="number" min="0" max="1" step="0.05"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="seasonalRainfall">Seasonal rainfall, scenario input</label><input id="seasonalRainfall" type="number" min="0" step="10"><span class="unit-note" data-unit="depth"></span></div>
+            <div class="field"><label for="growingSeasonDays">Growing season length</label><input id="growingSeasonDays" type="number" min="1" max="366" step="1"><span class="unit-note">days</span></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="laborRate">Labor rate</label><input id="laborRate" type="number" min="0" step="1"><span class="unit-note">cost units per hour</span></div>
+            <div class="field"><label for="waterCost">Water cost</label><input id="waterCost" type="number" min="0" step="0.1"><span class="unit-note">cost units per m³</span></div>
+          </div>
+          <label class="choice"><input type="checkbox" id="includeExisting"> Include existing vegetation in the budget, an advanced comparison</label>
+          <details class="rail-details">
+            <summary>Advanced assumptions</summary>
+            <p class="hint">Editable planning assumptions. Establishment water multipliers for years 0, 1, and later.</p>
+            <div class="field-row" id="waterMultipliers"></div>
+            <p class="hint">Establishment labor multipliers for years 0, 1, and later.</p>
+            <div class="field-row" id="laborMultipliers"></div>
+            <p class="hint">Model coefficient overrides from 0 to 1. Each one replaces its built in coefficient everywhere in this plan.</p>
+            <div id="overrideEditor"></div>
+            <div class="button-row"><button id="resetOverridesBtn" class="btn" type="button">Reset overrides to defaults</button></div>
+          </details>
+        </section>
+      </div>
+    </aside>
+
+    <section class="map-workspace" aria-label="Site map">
+      <div id="mapToolbar" class="map-toolbar" role="toolbar" aria-label="Map tools">
+        <button id="toolSelect" class="btn btn-tool" type="button" aria-pressed="true" data-tool="select">Select</button>
+        <button id="toolMeasure" class="btn btn-tool" type="button" aria-pressed="false" data-tool="measure">Measure</button>
+        <button id="toolRect" class="btn btn-tool" type="button" aria-pressed="false" data-tool="rect">Rectangle</button>
+        <button id="toolCircle" class="btn btn-tool" type="button" aria-pressed="false" data-tool="circle">Circle</button>
+        <button id="toolPolygon" class="btn btn-tool" type="button" aria-pressed="false" data-tool="polygon">Polygon</button>
+        <button id="snapToggle" class="btn btn-tool" type="button" aria-pressed="true">Snap 0.25 m</button>
+        <span class="toolbar-note" id="drawTargetNote"></span>
+        <div id="layerToggles" class="layer-toggles" role="group" aria-label="Map layers">
+          <label class="choice"><input type="checkbox" data-layer="surfaces" checked> Surfaces</label>
+          <label class="choice"><input type="checkbox" data-layer="canopy" checked> Canopy</label>
+          <label class="choice"><input type="checkbox" data-layer="heat" checked> Heat benefit</label>
+          <label class="choice"><input type="checkbox" data-layer="stormwater"> Stormwater</label>
+          <label class="choice"><input type="checkbox" data-layer="biodiversity"> Biodiversity</label>
+          <label class="choice"><input type="checkbox" data-layer="reference" checked> Image</label>
+        </div>
+      </div>
+      <div class="map-stage" id="mapStage">
+        <canvas id="mapCanvas" width="800" height="500" aria-hidden="true"></canvas>
+        <svg id="mapSvg" viewBox="0 0 800 500" role="img" aria-label="Site plan drawing"></svg>
+        <div id="toastRegion" class="toast-region" aria-live="polite" hidden></div>
+      </div>
+      <div class="map-status">
+        <span id="scaleBarText">Scale 1 to 200</span>
+        <span id="pointerCoords"></span>
+        <div class="button-row">
+          <button id="zoomInBtn" class="btn btn-quiet" type="button" aria-label="Zoom in">+</button>
+          <button id="zoomOutBtn" class="btn btn-quiet" type="button" aria-label="Zoom out">-</button>
+          <button id="resetViewBtn" class="btn btn-quiet" type="button">Reset view</button>
+        </div>
+      </div>
+      <div class="map-inspector">
+        <div class="inspector-row">
+          <label for="objectSelect">Selected object</label>
+          <select id="objectSelect"><option value="">None</option></select>
+          <div class="button-row" id="inspectorActions">
+            <button id="applyCoordinatesBtn" class="btn btn-primary" type="button" hidden>Apply</button>
+            <button id="cancelDrawBtn" class="btn" type="button" hidden>Cancel</button>
+            <button id="deleteObjectBtn" class="btn" type="button" hidden>Delete</button>
+            <button id="resetCrownBtn" class="btn" type="button" hidden>Reset to species crown</button>
+          </div>
+        </div>
+        <div id="coordinateEditor" class="coordinate-editor" hidden>
+          <div class="field-row" id="coordinateFields"></div>
+        </div>
+        <p class="hint" id="coordinateHint"></p>
+        <p class="hint" id="hoverInfo"></p>
+      </div>
+    </section>
+
+    <aside id="evidencePanel" class="evidence-panel" aria-label="Evidence">
+      <div id="warningStrip" class="warning-strip" role="status" hidden></div>
+      <section class="evidence-section" aria-labelledby="impactHeading">
+        <h2 id="impactHeading">Impact</h2>
+        <p class="evidence-note">Physical benefits are conditional on establishment and are not reduced by expected mortality.</p>
+        <div class="impact-cards" id="impactCards">
+          <button type="button" class="impact-card" id="cardCanopy" data-metric="canopy"><span class="impact-label">Canopy cover</span><span class="impact-value" id="cardCanopyValue">not applicable</span><span class="impact-detail" id="cardCanopyDetail"></span></button>
+          <button type="button" class="impact-card" id="cardCooling" data-metric="cooling"><span class="impact-label">Surface cooling</span><span class="impact-value" id="cardCoolingValue">not applicable</span><span class="impact-detail" id="cardCoolingDetail"></span></button>
+          <button type="button" class="impact-card" id="cardRunoff" data-metric="runoff"><span class="impact-label">Combined runoff</span><span class="impact-value" id="cardRunoffValue">not applicable</span><span class="impact-detail" id="cardRunoffDetail"></span></button>
+          <button type="button" class="impact-card" id="cardBiodiversity" data-metric="biodiversity"><span class="impact-label">Biodiversity</span><span class="impact-value" id="cardBiodiversityValue">not applicable</span><span class="impact-detail" id="cardBiodiversityDetail"></span></button>
+          <button type="button" class="impact-card" id="cardPeak" data-metric="peak"><span class="impact-label">Peak flow</span><span class="impact-value" id="cardPeakValue">not applicable</span><span class="impact-detail" id="cardPeakDetail"></span></button>
+          <button type="button" class="impact-card" id="cardWater" data-metric="water"><span class="impact-label">Irrigation deficit, year 0</span><span class="impact-value" id="cardWaterValue">not applicable</span><span class="impact-detail" id="cardWaterDetail"></span></button>
+        </div>
+      </section>
+      <section class="evidence-section" id="compareSection" aria-labelledby="compareHeading">
+        <h2 id="compareHeading">Before and after</h2>
+        <p class="evidence-note" id="compareNote"></p>
+        <div id="compareChart" class="chart"></div>
+        <details class="table-details"><summary>Values as a table</summary><div id="compareTable"></div></details>
+      </section>
+      <section class="evidence-section" aria-labelledby="explainHeading">
+        <h2 id="explainHeading">What the map shows</h2>
+        <p id="mapExplanation" class="evidence-note">Select an impact card to highlight the cells behind its number.</p>
+      </section>
+      <section class="evidence-section" aria-labelledby="bloomHeading">
+        <h2 id="bloomHeading">Bloom calendar</h2>
+        <div id="bloomCalendar"></div>
+      </section>
+      <section class="evidence-section" aria-labelledby="budgetHeading">
+        <h2 id="budgetHeading">Water and maintenance budget</h2>
+        <p class="evidence-note">A leaf on growing season planning budget for new plantings. Cost units are generic until you enter local values.</p>
+        <div id="budgetTable"></div>
+        <details class="table-details"><summary>Irrigation by water need</summary><div id="hydrozoneTable"></div></details>
+      </section>
+      <section class="evidence-section" aria-labelledby="methodsHeading">
+        <h2 id="methodsHeading">Methods</h2>
+        <details class="methods"><summary>Reference evapotranspiration</summary><p><span class="method-label">Published equation</span>. Daily FAO-56 Penman-Monteith reference evapotranspiration from daily maximum and minimum temperature, humidity, wind at 2 m, net radiation, and elevation.</p><p>Source. FAO Irrigation and Drainage Paper 56, chapters 2 to 4.</p><p>Not represented. Reference evapotranspiration is a grass reference surface demand, not a measurement of your site.</p></details>
+        <details class="methods"><summary>Plant water use and latent cooling</summary><p><span class="method-label">Published equation</span> with <span class="method-label">Planning assumption</span> coefficients. Plant water use equals reference evapotranspiration times a crop coefficient. Latent energy equals liters evaporated times 2.45 MJ/kg divided by 3.6 MJ/kWh.</p><p>Source. FAO 56 crop coefficient structure. Urban ornamental coefficients are editable defaults, not FAO crop table values.</p><p>Not represented. More evapotranspiration means both more cooling and more water use. This is an energy equivalent, not a predicted air temperature.</p></details>
+        <details class="methods"><summary>Surface shade cooling</summary><p><span class="method-label">Source-calibrated estimate</span>. A hardscape cell under canopy is credited 25 °C times effective shade, material absorptance over 0.9, and a net radiation proxy, capped at 25 °C.</p><p>Source. US EPA reports shaded surfaces can be 11 to 25 °C cooler than unshaded peak materials.</p><p>Not represented. Daily net radiation is a solar load proxy, not incoming shortwave radiation. Wall shading, roof pitch, and indoor energy are not modeled.</p></details>
+        <details class="methods"><summary>Air temperature screening</summary><p><span class="method-label">Source-calibrated estimate</span>. Effective vegetation share, with low vegetation counted at half weight, times an evapotranspiration demand term, capped by the EPA 1 to 5 °C range.</p><p>Not represented. Surface and air results are separate estimates and are never added together.</p></details>
+        <details class="methods"><summary>Stormwater</summary><p><span class="method-label">Published equation</span>. Runoff volume uses the NRCS curve number method with area weighted composite curve numbers. Peak flow uses the Rational Method, Q equals C times i times A divided by 360.</p><p><span class="method-label">Source-calibrated estimate</span>. Canopy interception follows i-Tree style leaf area and storage equations and is credited only over connected impervious cover.</p><p>Sources. USDA NRCS Technical Release 55 and National Engineering Handbook Part 630. FHWA Hydraulic Engineering Circular 22. Hirabayashi 2013 interception model descriptions.</p><p>Not represented. Slope, drainage networks, time of concentration, unconnected impervious adjustments, and antecedent conditions. Storm presets are illustrative, not local design values.</p></details>
+        <details class="methods"><summary>Biodiversity index</summary><p><span class="method-label">Planning assumption</span>. A composite of species richness, Shannon evenness, native share, bloom continuity, represented layers, and pollinator value, weighted 0.22, 0.18, 0.20, 0.15, 0.10, and 0.15.</p><p>Sources. Shannon-Wiener index as defined in the IUPAC Gold Book. USDA Forest Service pollinator plant assessments.</p><p>Not represented. This is a habitat influence index for the selected analysis year, not a field survey.</p></details>
+        <details class="methods"><summary>Water and maintenance budget</summary><p><span class="method-label">Planning assumption</span>. A design day climate held constant across the growing season, effective rainfall as a lumped fraction, establishment multipliers, and expected loss fractions.</p><p>Source. US EPA WaterSense guidance that establishment needs irrigation and established regionally appropriate plants often need little water beyond rainfall.</p><p>Not represented. Replacement plants, existing canopy growth, day by day weather, and local prices. Cost units are generic.</p></details>
+        <details class="methods"><summary>Geometry and uncertainty</summary><p><span class="method-label">Planning assumption</span>. Shapes are stored in whole millimeters and sampled on a 0.25 m grid of cell centers. Each included cell counts as 0.0625 m².</p><p>Not represented. Features smaller than one cell, narrow shapes that miss every cell center, and exact curved edges. The low and high bands around surface cooling are a display convention, not a confidence interval.</p></details>
+      </section>
+    </aside>
+  </main>
+
+  <div id="validationRegion" class="validation-region" role="alert" hidden></div>
+  <div id="metricsLiveRegion" class="visually-hidden" aria-live="polite"></div>
+
+  <dialog id="exportMenu" class="menu-dialog" aria-labelledby="exportHeading">
+    <h2 id="exportHeading">Export</h2>
+    <p class="hint">Every file is generated on this device. Nothing is sent anywhere.</p>
+    <div class="menu-list">
+      <button id="exportMetricsBtn" class="btn" type="button">Metrics CSV</button>
+      <button id="exportPlantingsBtn" class="btn" type="button">Plantings CSV</button>
+      <button id="exportMarkdownBtn" class="btn" type="button">Markdown report</button>
+      <button id="exportProjectBtn" class="btn" type="button">Project JSON</button>
+      <button id="exportPrintBtn" class="btn" type="button">Print report</button>
+    </div>
+    <p class="hint" id="exportImageNotice" hidden>This project stores image calibration. Reselect the local image after importing it on another device.</p>
+    <button id="exportCloseBtn" class="btn btn-quiet" type="button">Close</button>
+  </dialog>
+
+  <dialog id="confirmDialog" class="menu-dialog" aria-labelledby="confirmHeading">
+    <h2 id="confirmHeading">Confirm</h2>
+    <p id="confirmMessage"></p>
+    <div class="button-row">
+      <button id="confirmOkBtn" class="btn btn-primary" type="button">Continue</button>
+      <button id="confirmCancelBtn" class="btn" type="button">Cancel</button>
+    </div>
+  </dialog>
+
+  <dialog id="speciesDialog" class="menu-dialog species-dialog" aria-labelledby="speciesHeading">
+    <h2 id="speciesHeading">Custom species</h2>
+    <p class="hint">Numeric fields are transparent planning defaults. Blank care fields use the layer default.</p>
+    <div class="field"><label for="csId">Species id</label><input id="csId" type="text" maxlength="64" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="csCommon">Common name</label><input id="csCommon" type="text" maxlength="80" autocomplete="off"></div>
+    <div class="field"><label for="csScientific">Scientific name</label><input id="csScientific" type="text" maxlength="120" autocomplete="off"></div>
+    <div class="field-row">
+      <div class="field"><label for="csLayer">Layer</label><select id="csLayer"><option value="canopy-tree">Canopy tree</option><option value="small-tree">Small tree</option><option value="shrub">Shrub</option><option value="forb-grass-bed">Forb or grass bed</option></select></div>
+      <div class="field"><label for="csHabit">Habit</label><select id="csHabit"><option value="deciduous">Deciduous</option><option value="evergreen">Evergreen</option><option value="herbaceous">Herbaceous</option></select></div>
+    </div>
+    <fieldset class="field" id="csBloomField"><legend>Bloom months</legend><div id="csBloomMonths" class="month-picker"></div></fieldset>
+    <fieldset class="field"><legend>Native tags</legend><div id="csNativeTags" class="tag-picker"></div></fieldset>
+    <div id="csNumbers" class="field-row-wrap"></div>
+    <p class="validation-inline" id="csError" role="alert" hidden></p>
+    <div class="button-row">
+      <button id="saveSpeciesBtn" class="btn btn-primary" type="button">Save species</button>
+      <button id="cancelSpeciesBtn" class="btn" type="button">Cancel</button>
+      <button id="deleteSpeciesBtn" class="btn" type="button" hidden>Delete</button>
+    </div>
+  </dialog>
+
+  <aside id="guidePanel" class="guide-panel" aria-labelledby="guideTitle" hidden>
+    <p class="guide-step" id="guideStepLabel">Step 1 of 6</p>
+    <h2 id="guideTitle">Baseline</h2>
+    <div id="guideBody"></div>
+    <div class="button-row">
+      <button id="guideBackBtn" class="btn" type="button">Back</button>
+      <button id="applyPlanBtn" class="btn btn-primary" type="button" hidden>Apply plan</button>
+      <button id="guideNextBtn" class="btn btn-primary" type="button">Next</button>
+      <button id="guideFinishBtn" class="btn" type="button" hidden>Finish</button>
+      <button id="guideCloseBtn" class="btn btn-quiet" type="button">Close guide</button>
+    </div>
+  </aside>
+
+  <section id="printReport" class="print-report" aria-hidden="true"></section>
+  <input type="file" id="projectFileInput" accept="application/json,.json" hidden>
+</body>
+</html>

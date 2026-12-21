@@ -257,6 +257,10 @@
     const held = region.contains(document.activeElement);
     region.hidden = true;
     clear(region);
+    if (state.draft && state.draft.invalid) {
+      state.draft.invalid = false;
+      renderMap();
+    }
     const next = $('coordinateEditor').hidden ? $('toolSelect') : $('coordinateFields').querySelector('input, textarea');
     if (held && next) next.focus();
   }
@@ -937,7 +941,7 @@
     const shape = draftShape();
     const empty = !shape || (shape.type === 'rect' && (shape.w === 0 || shape.h === 0)) || (shape.type === 'circle' && shape.r === 0) || (shape.type === 'polygon' && shape.points.length < 2);
     if (!empty) {
-      svg.append(svgShape(shape, { class: 'draft', 'stroke-linejoin': 'round' }));
+      svg.append(svgShape(shape, { class: 'draft' + (draft.invalid ? ' shape-invalid' : ''), 'stroke-linejoin': 'round' }));
       if (shape.type === 'polygon' || shape.type === 'rect') {
         const center = shapeCenter(shape);
         addLabel(svg, sx(center.x), sy(center.y) + 4, shapeDimensionText(shape), { 'text-anchor': 'middle', 'font-size': 11 });
@@ -1287,6 +1291,7 @@
       } else if (state.dragging.mode === 'draft') {
         state.draft.x1 = snap(world.x);
         state.draft.y1 = snap(world.y);
+        state.draft.invalid = false;
       } else {
         applyDrag(world);
       }
@@ -1517,6 +1522,7 @@
     }
     if (!commitCandidate(candidate)) {
       // The refused draft stays on the map with its editor open, so its coordinates can be corrected and Enter tries again.
+      draft.invalid = true;
       state.draft = draft;
       renderMap();
       renderInspector();

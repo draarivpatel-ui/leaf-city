@@ -746,13 +746,14 @@ async function main() {
       const centre = (id) => { const b = box(document.getElementById(id)); const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return hit && hit.closest('button') ? hit.closest('button').id : null; };
       return {
         shown: !region.hidden, text: region.textContent.trim(), covered, hits: ['toolMeasure', 'toolRect', 'toolCircle', 'toolPolygon'].map(centre),
-        draft: document.querySelectorAll('#mapSvg .draft').length, editor: !document.getElementById('coordinateEditor').hidden, west: document.getElementById('coordX') ? document.getElementById('coordX').value : null,
+        draft: document.querySelectorAll('#mapSvg .draft').length, invalid: document.querySelectorAll('#mapSvg .draft.shape-invalid').length, editor: !document.getElementById('coordinateEditor').hidden, west: document.getElementById('coordX') ? document.getElementById('coordX').value : null,
       };
     });
     await refuseRect();
     const refused = await waitFor(refusalState, (value) => value.shown, 'the refusal message');
     check('a refused change shows its message below the toolbar, so it covers no map tool and a pointer reaches Measure, Rectangle, Circle, and Polygon', refused.text.includes('not applied') && refused.covered.length === 0 && refused.hits.join() === 'toolMeasure,toolRect,toolCircle,toolPolygon', JSON.stringify(refused));
     check('the refused draft stays on the map with its editor open and the typed coordinates kept', refused.draft === 1 && refused.editor && refused.west === '95', JSON.stringify(refused));
+    check('the refused draft carries the shape-invalid class for a red outline', refused.invalid === 1, JSON.stringify(refused));
     for (const [id, value] of [['#coordX', '30'], ['#coordY', '18'], ['#coordW', '8'], ['#coordH', '6']]) await typeInto(id, value);
     await evaluate(() => document.getElementById('coordX').focus());
     await key('Enter');
@@ -767,6 +768,7 @@ async function main() {
     await waitFor(refusalState, (value) => value.shown, 'the second refusal message');
     await clickSelector('#validationRegion button');
     check('the message can be dismissed, which hides it and returns focus to the open coordinate editor', await evaluate(() => document.getElementById('validationRegion').hidden && document.activeElement.id === 'coordX'), await focusNote());
+    check('dismissing the message clears the shape-invalid class from the draft', await evaluate(() => document.querySelectorAll('#mapSvg .draft.shape-invalid').length === 0 && document.querySelectorAll('#mapSvg .draft').length === 1), await focusNote());
     await refuseRect();
     await waitFor(refusalState, (value) => value.shown, 'the third refusal message');
     const toolBefore = await evaluate(() => document.querySelector('#mapToolbar [data-tool][aria-pressed="true"]').id);

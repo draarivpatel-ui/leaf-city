@@ -96,3 +96,7 @@ The engine exports everything the specification requires. It also exports helper
 - `computeAll` also returns `plantingDetails` and a per scenario `cells` raster, which the map uses to draw surfaces, heat, stormwater, and highlights.
 
 The tests also check the size budget from the specification. The application files and the unit tests together stay below 500 KB uncompressed. The README and the browser verification script are not part of that total.
+
+## AI assistance disclosure
+
+AI coding agents helped plan and build Leaf City. Before the event opened, an AI agent helped write a planning document that fixed the concept, the equations, and the test plan. No application code was written before the event began. During the event, AI agents wrote the application code and the tests. Separate AI review sessions checked the build against the specification, and their findings were fixed. The commit history carries no AI attribution, so this section is where the assistance is disclosed.

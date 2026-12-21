@@ -609,7 +609,7 @@ select[aria-invalid="true"] {
   stroke-width: 3;
 }
 
-#mapSvg .shape-invalid {
+#mapSvg .draft.shape-invalid {
   stroke: var(--danger);
   stroke-width: 3;
 }

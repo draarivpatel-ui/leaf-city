@@ -382,7 +382,7 @@
   // Map view
   // --------------------
 
-  const view = { scale: 1, ox: 0, oy: 0, width: 0, height: 0, worldW: 40000, worldH: 25000, fitted: false };
+  const view = { scale: 1, ox: 0, oy: 0, width: 0, height: 0, worldW: 40000, worldH: 25000, fitted: false, userAdjusted: false };
 
   function boundarySize() {
     const boundary = state.project.site.boundary;
@@ -416,6 +416,7 @@
     view.ox = (view.width - view.worldW * view.scale) / 2;
     view.oy = (view.height - view.worldH * view.scale) / 2;
     view.fitted = true;
+    view.userAdjusted = false;
   }
 
   function zoomAt(factor, px, py) {
@@ -423,6 +424,7 @@
     view.scale = Math.min(4, Math.max(0.002, view.scale * factor));
     view.ox = px - anchor.x * view.scale;
     view.oy = py - (view.worldH - anchor.y) * view.scale;
+    view.userAdjusted = true;
   }
 
   function resizeMap() {
@@ -436,7 +438,8 @@
     canvas.height = Math.round(view.height * dpr);
     canvas.style.width = view.width + 'px';
     canvas.style.height = view.height + 'px';
-    fitView();
+    // Only fit on initial load or when the user has not manually zoomed or panned.
+    if (!view.userAdjusted) fitView();
   }
 
   function snap(value) {
@@ -1241,6 +1244,7 @@
         startDrag(hit.kind, hit.id, 'move', 0, world);
       } else {
         state.dragging = { mode: 'pan', startPx: point, ox: view.ox, oy: view.oy };
+        view.userAdjusted = true;
         if (state.selection) selectObject(null, null);
       }
       return;
@@ -2743,28 +2747,31 @@
     // Each headline carries the tier the engine assigns to its method and the direction of its comparison.
     const tier = (method, reading) => result.meta.methods[method] + '. ' + reading;
     const shareChange = change(delta.canopyPctBenefitPoints, 0.1, 'percentage points');
-    const areaChange = change(delta.canopyAreaBenefitM2, 0.1, areaUnit);
+    const scsReduction = delta.scsRunoffVolumeReductionM3;
+    const interceptionGain = plan.stormwater.connectedInterceptionCreditM3 - base.stormwater.connectedInterceptionCreditM3;
+    const runoffAttribution = 'Cover change ' + fmtRunoff(Math.abs(scsReduction)) + (scsReduction < 0 ? ' more' : ' less') +
+      ', canopy interception ' + fmtRunoff(Math.abs(interceptionGain)) + (interceptionGain < 0 ? ' less' : ' more');
     const cards = {
       canopy: {
         label: 'Canopy cover, year ' + result.meta.analysisYear,
         note: tier('growth', 'Change, proposed minus baseline'),
-        value: fmtArea(plan.canopy.canopyAreaM2),
-        detail: fmtPercent(plan.canopy.canopyPct) + ' of the site, ' + fmtPercent(base.canopy.canopyPct) + ' existing, ' + (shareChange === areaChange ? shareChange : shareChange + ', ' + areaChange),
+        value: delta.canopyAreaBenefitM2 === 0 ? 'no change yet' : signed(delta.canopyAreaBenefitM2, 0.1, areaUnit),
+        detail: fmtArea(base.canopy.canopyAreaM2) + ' -> ' + fmtArea(plan.canopy.canopyAreaM2) + ', ' + fmtPercent(plan.canopy.canopyPct) + ' of the site (' + fmtPercent(base.canopy.canopyPct) + ' existing), ' + shareChange,
       },
       runoff: {
         note: tier('combinedRunoff', 'Reduction, baseline minus proposed'),
-        value: fmtRunoff(plan.stormwater.combinedRunoffVolumeM3),
-        detail: 'For the ' + stormLabel() + ', ' + fmtRunoff(base.stormwater.combinedRunoffVolumeM3) + ' existing, ' + reductionText(delta.combinedRunoffVolumeReductionM3, delta.combinedRunoffVolumeReductionPct, fmtRunoff),
+        value: delta.combinedRunoffVolumeReductionM3 === 0 ? 'no change yet' : reductionText(delta.combinedRunoffVolumeReductionM3, delta.combinedRunoffVolumeReductionPct, fmtRunoff),
+        detail: fmtRunoff(base.stormwater.combinedRunoffVolumeM3) + ' -> ' + fmtRunoff(plan.stormwater.combinedRunoffVolumeM3) + ' for the ' + stormLabel() + '. ' + runoffAttribution,
       },
       peak: {
         note: tier('rationalPeakFlow', 'Reduction, baseline minus proposed'),
-        value: fmtFlow(plan.stormwater.rationalPeakFlowM3s),
-        detail: fmtFlow(base.stormwater.rationalPeakFlowM3s) + ' existing, ' + reductionText(delta.rationalPeakFlowReductionM3s, delta.rationalPeakFlowReductionPct, fmtFlow),
+        value: delta.rationalPeakFlowReductionM3s === 0 ? 'no change yet' : reductionText(delta.rationalPeakFlowReductionM3s, delta.rationalPeakFlowReductionPct, fmtFlow),
+        detail: fmtFlow(base.stormwater.rationalPeakFlowM3s) + ' -> ' + fmtFlow(plan.stormwater.rationalPeakFlowM3s),
       },
       biodiversity: {
         note: tier('biodiversity', 'An index of habitat influence at the selected analysis year'),
         value: num(plan.biodiversity.score, 1) + ' of 100',
-        detail: num(base.biodiversity.score, 1) + ' existing, ' + change(delta.biodiversityScoreBenefit, 1, 'points') + ' proposed minus baseline, ' + plan.biodiversity.richness + ' species',
+        detail: num(base.biodiversity.score, 1) + ' -> ' + num(plan.biodiversity.score, 1) + ' (' + change(delta.biodiversityScoreBenefit, 1, 'points') + '), ' + plan.biodiversity.richness + ' species',
       },
       water: {
         note: tier('budget', 'Leaf on growing season planning water budget'),
@@ -2997,34 +3004,54 @@
     const warnings = state.result ? state.result.warnings : [];
     strip.hidden = warnings.length === 0;
     if (!warnings.length) return;
-    const counts = {};
-    warnings.forEach((warning) => { counts[warning.code] = (counts[warning.code] || 0) + 1; });
-    const summary = Object.keys(counts).sort().map((code) => counts[code] + ' ' + code.split('-').join(' ')).join(', ');
-    strip.append(el('strong', { text: warnings.length + ' plan note' + (warnings.length === 1 ? '' : 's') + ', ' + summary + '. These do not block the plan.' }));
-    const list = el('ul');
-    warnings.slice(0, 6).forEach((warning) => {
-      const item = el('li');
-      item.append(warning.message + ' ');
-      const kind = findObject('planting', warning.objectId) ? 'planting' : findObject('surface', warning.objectId) ? 'surface' : null;
-      if (kind) {
-        const show = el('button', { class: 'btn btn-quiet', type: 'button', text: 'Show on map' });
-        show.addEventListener('click', () => {
-          selectObject(kind, warning.objectId);
-          $('mapStage').scrollIntoView({ block: 'nearest' });
-        });
-        item.append(show);
-      }
-      list.append(item);
+    const groups = new Map();
+    warnings.forEach((warning) => {
+      if (!groups.has(warning.code)) groups.set(warning.code, []);
+      groups.get(warning.code).push(warning);
     });
-    if (warnings.length > 6) list.append(el('li', { text: 'And ' + (warnings.length - 6) + ' more. The Markdown report lists every note.' }));
-    // The notes fold to their summary line until they are opened, so the impact cards stay in view below them.
+    const codes = Array.from(groups.keys()).sort();
+    const summary = codes.map((code) => groups.get(code).length + ' ' + code.split('-').join(' ')).join(', ');
+    strip.append(el('strong', { text: warnings.length + ' plan note' + (warnings.length === 1 ? '' : 's') + ', ' + summary + '. These do not block the plan.' }));
     const notes = el('details', { class: 'table-details', open: state.notesOpen });
     const toggle = el('summary');
     const readToggle = () => (notes.open ? 'Hide the ' : 'Show the ') + warnings.length + (warnings.length === 1 ? ' note' : ' notes');
     toggle.textContent = readToggle();
     notes.addEventListener('toggle', () => { state.notesOpen = notes.open; toggle.textContent = readToggle(); });
-    notes.append(toggle, list);
+    notes.append(toggle);
+    codes.forEach((code) => {
+      const group = groups.get(code);
+      const label = code.split('-').join(' ');
+      if (group.length === 1) {
+        const item = el('div', { class: 'warning-group-single' });
+        appendWarningItem(item, group[0]);
+        notes.append(item);
+        return;
+      }
+      const groupDetails = el('details', { class: 'warning-group' });
+      const groupSummary = el('summary', { text: group.length + ' ' + label + ' warning' + (group.length === 1 ? '' : 's') });
+      const groupList = el('ul');
+      group.forEach((warning) => {
+        const item = el('li');
+        appendWarningItem(item, warning);
+        groupList.append(item);
+      });
+      groupDetails.append(groupSummary, groupList);
+      notes.append(groupDetails);
+    });
     strip.append(notes);
+  }
+
+  function appendWarningItem(container, warning) {
+    container.append(warning.message + ' ');
+    const kind = findObject('planting', warning.objectId) ? 'planting' : findObject('surface', warning.objectId) ? 'surface' : null;
+    if (kind) {
+      const show = el('button', { class: 'btn btn-quiet', type: 'button', text: 'Show on map' });
+      show.addEventListener('click', () => {
+        selectObject(kind, warning.objectId);
+        $('mapStage').scrollIntoView({ block: 'nearest' });
+      });
+      container.append(show);
+    }
   }
 
   // The guide folds the plan notes for its comparison step and opens them once at its Inspect step.

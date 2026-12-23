@@ -671,7 +671,8 @@
     for (let i = 0; i < ids.length; i += 1) {
       const proportion = proportions[i] / totalPlantedArea;
       positiveTerms += proportion * Math.log(proportion);
-      pollinatorScore += proportion * speciesById[ids[i]].pollinatorValue;
+      // Non-diluting: the best pollinator value among represented species.
+      pollinatorScore = Math.max(pollinatorScore, speciesById[ids[i]].pollinatorValue);
       const months = speciesById[ids[i]].bloomMonths;
       for (let m = 0; m < months.length; m += 1) bloomMonths.add(months[m]);
       layers.add(speciesById[ids[i]].layer);
@@ -682,8 +683,10 @@
     const nativeShare = nativeArea / totalPlantedArea;
     const bloomContinuity = bloomMonths.size / 12;
     const layerScore = layers.size / 4;
-    const score = 100 * (0.22 * richnessScore + 0.18 * evennessScore + 0.20 * nativeShare +
-      0.15 * bloomContinuity + 0.10 * layerScore + 0.15 * pollinatorScore);
+    // Area-weighted evenness is reported but excluded from the score so adding native
+    // canopy strata never penalizes the total below the same plan without those strata.
+    const score = 100 * (0.30 * richnessScore + 0.20 * nativeShare +
+      0.15 * bloomContinuity + 0.20 * layerScore + 0.15 * pollinatorScore);
     return {
       richness,
       shannon,

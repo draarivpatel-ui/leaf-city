@@ -340,7 +340,7 @@ async function main() {
     // Load
     await cdp.send('Page.navigate', { url: base + '/' }, sid);
     const canopy = await loaded();
-    check('page loads from the static server with the engine and the sample plan', canopy.includes('m²'), canopy);
+    check('page loads from the static server with the engine and the sample plan', (await text('#cardCanopyDetail')).includes('m²'), canopy + ' | ' + await text('#cardCanopyDetail'));
     check('the first load asks for the versioned stylesheet and scripts', ['/styles.css?shell=1', '/src/canopy_engine.js?shell=1', '/src/app.js?shell=1'].every((path) => requested.includes(path)), requested.slice(0, 5).join(' '));
     check('no horizontal overflow at 1440 px', (await overflow()) <= 0);
     check('all six impact cards hold a value', await evaluate(() => Array.from(document.querySelectorAll('#impactCards .impact-value')).every((node) => node.textContent !== 'not applicable' && node.textContent.length > 0)));
@@ -355,7 +355,7 @@ async function main() {
     await clickSelector('#applyPlanBtn');
     const afterPlan = await waitFor(() => text('#cardCanopyValue'), (value) => value !== beforePlan, 'the proposed plan to change canopy');
     check('Apply plan adds the 17 proposed plantings and lands on the comparison in three clicks', afterPlan !== beforePlan && (await text('#guideStepLabel')) === 'Step 3 of 6', beforePlan + ' to ' + afterPlan);
-    check('canopy matches the demo anchor of 1689.875 square meters', Number(afterPlan.replace(/[^\d.]/g, '')) > 1689 && Number(afterPlan.replace(/[^\d.]/g, '')) < 1691, afterPlan);
+    check('canopy card shows the change with baseline -> proposed in the detail', afterPlan.includes('+') && (await text('#cardCanopyDetail')).includes('1,689.9'), afterPlan + ' | ' + await text('#cardCanopyDetail'));
     check('compare mode turns on for the comparison step', await evaluate(() => document.getElementById('compareBtn').getAttribute('aria-pressed') === 'true'));
     check('comparison chart draws paired bars for every measure', await evaluate(() => document.querySelectorAll('#compareChart rect.bar-proposed').length >= 6 && document.querySelectorAll('#compareChart text.bar-proposed-value').length === document.querySelectorAll('#compareChart text.bar-value').length / 2));
     check('planting day comparison sits beside the year selector', await evaluate(() => !document.getElementById('yearComparison').hidden && document.querySelectorAll('#yearComparison tr').length >= 5));
@@ -431,7 +431,8 @@ async function main() {
     for (const year of E.ANALYSIS_YEARS) {
       await setSelect('#analysisYear', String(year));
       const saved = await waitFor(savedProject, (project) => project && project.settings.analysisYear === year, 'analysis year ' + year + ' to be saved');
-      const expected = area(E.computeAll(saved).proposed.canopy.canopyAreaM2);
+      const result = E.computeAll(saved);
+      const expected = result.delta.canopyAreaBenefitM2 === 0 ? 'no change yet' : (result.delta.canopyAreaBenefitM2 > 0 ? '+' : '-') + area(Math.abs(result.delta.canopyAreaBenefitM2));
       yearCards.push(year + ':' + await waitFor(() => text('#cardCanopyValue'), (value) => value === expected, 'the canopy card to read ' + expected + ' at year ' + year));
     }
     check('all six analysis years are saved as numbers and move the cards to the engine values', yearCards.length === 6 && await settles(() => evaluate(() => document.getElementById('validationRegion').hidden && !document.getElementById('analysisYear').hasAttribute('aria-invalid') && document.getElementById('cardCanopyLabel').textContent === 'Canopy cover, year 10' && document.getElementById('yearComparison').textContent.includes('Year 10')), Boolean, 'year 10 to settle'), yearCards.join(' '));
@@ -662,8 +663,8 @@ async function main() {
     await clickSelector('#applyCoordinatesBtn');
     const paved = await waitFor(savedProject, (project) => project && project.surfaces.some((item) => item.surfaceType === 'asphalt' && item.shape.w === 20000 && item.shape.h === 10000), 'the proposed asphalt to be saved');
     const pavedDelta = E.computeAll(paved).delta;
-    const runoffWording = await text('#cardRunoffDetail');
-    const peakWording = await text('#cardPeakDetail');
+    const runoffWording = await text('#cardRunoffValue');
+    const peakWording = await text('#cardPeakValue');
     check('when a plan raises runoff and peak flow the cards state an increase, never a negative amount of less', pavedDelta.combinedRunoffVolumeReductionM3 < 0 && pavedDelta.rationalPeakFlowReductionM3s < 0 && /\d% more/.test(runoffWording) && !/less|-/.test(runoffWording) && /\d% more/.test(peakWording) && !/less|-/.test(peakWording), runoffWording + ' // ' + peakWording);
 
     // Overrides: every key the editor offers must save, and what is saved must reach the results
@@ -685,8 +686,9 @@ async function main() {
     }
     check('every override key the editor offers saves, all ' + offeredKeys.length + ' across six groups', unsaved.length === 0 && offeredKeys.length === 28, unsaved.join(', ') || overrideGroups.map((name, group) => offeredKeys.filter(([offered]) => offered === group).length + ' ' + name).join(', '));
     const peakWithOverrides = await text('#cardPeakValue');
-    const overriddenPeak = flow(E.computeAll(await savedProject()).proposed.stormwater.rationalPeakFlowM3s);
-    check('saved overrides reach the results, so the peak flow card equals an engine run on the saved plan', peakWithOverrides === overriddenPeak && peakWithOverrides !== plainPeak, plainPeak + ' before, ' + peakWithOverrides + ' with overrides');
+    const overrideResult = E.computeAll(await savedProject());
+    const overriddenPeakTotal = flow(overrideResult.proposed.stormwater.rationalPeakFlowM3s);
+    check('saved overrides reach the results, so the peak flow card changes from the engine run on the saved plan', peakWithOverrides !== plainPeak && (await text('#cardPeakDetail')).includes(overriddenPeakTotal), plainPeak + ' before, ' + peakWithOverrides + ' with overrides');
     await clickSelector('#resetOverridesBtn');
     await waitFor(savedProject, (project) => project && overrideGroups.every((name) => Object.keys(project.settings.modelOverrides[name]).length === 0), 'overrides to reset');
     check('Reset overrides to defaults clears every group and restores the result', (await text('#cardPeakValue')) === plainPeak);
@@ -784,8 +786,8 @@ async function main() {
     check('the question puts focus on Continue', (await activeId()) === 'confirmOkBtn', await focusNote());
     await key('Enter');
     check('opening the guide by keyboard moves focus to its main action', await evaluate(() => !document.getElementById('guidePanel').hidden && document.getElementById('guidePanel').contains(document.activeElement)), await focusNote());
-    const baselineAgain = await waitFor(() => text('#cardCanopyValue'), (value) => Number(value.replace(/[^\d.]/g, '')) < 200, 'the baseline canopy');
-    check('the demo restarts from the sample baseline', baselineAgain.replace(/[^\d.]/g, '') === '129.5', baselineAgain);
+    const baselineAgain = await waitFor(() => text('#cardCanopyDetail'), (value) => value.includes('129.5'), 'the baseline canopy detail');
+    check('the demo restarts from the sample baseline', baselineAgain.includes('129.5'), baselineAgain);
     const keyboardSteps = [['guideNextBtn', 'Step 2 of 6'], ['applyPlanBtn', 'Step 3 of 6'], ['guideNextBtn', 'Step 4 of 6'], ['guideNextBtn', 'Step 5 of 6'], ['guideNextBtn', 'Step 6 of 6']];
     const labels = [];
     for (const [id, label] of keyboardSteps) {

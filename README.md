@@ -34,11 +34,11 @@ The engine in `src/canopy_engine.js` holds every calculation. The page only disp
 
 **Stormwater.** Runoff volume uses the NRCS curve number method with an area weighted composite curve number. Peak flow uses the Rational Method. Canopy interception is credited only over connected impervious cover.
 
-**Biodiversity.** A habitat influence index from 0 to 100 combines species richness, Shannon evenness, native share, bloom continuity, represented layers, and pollinator value.
+**Biodiversity.** A habitat influence index from 0 to 100 combines species richness, native share, bloom continuity, represented structural layers, and a non-diluting pollinator value taken as the best among represented species. Area-weighted Shannon evenness is reported for transparency but excluded from the score, so adding native canopy strata never lowers the total below what the same plan scores without them.
 
 **Water and maintenance budget.** A design day climate held constant across the growing season, effective rainfall as one fraction, establishment multipliers, and expected loss fractions. Cost units stay generic until you enter a labor rate and a water price.
 
-Every number in the app carries one of three labels.
+Every headline metric card carries one of three labels.
 
 | Label | Meaning |
 | --- | --- |
@@ -57,6 +57,7 @@ The Methods section in the app states each source and what the model leaves out.
 | `src/canopy_engine.js` | Deterministic engine and exports |
 | `src/app.js` | Map, tools, panels, guide, storage, and theme |
 | `sw.js` | Service worker that caches the shell for offline use |
+| `LICENSE` | MIT License |
 | `tests/leaf_city.test.mjs` | Unit and engine tests |
 | `tests/browser_smoke.mjs` | Headless browser verification |
 
@@ -82,7 +83,7 @@ The demo plan reproduces these reference values at analysis year 5, and the test
 | Impervious area | 1550 m² | 1250 m² |
 | Combined runoff for the design storm | 124.902 m³ | 97.437 m³ |
 | Mean surface cooling over pavement and roof | 0.03 °C | 5.45 °C |
-| Biodiversity index | 56.97 | 84.29 |
+| Biodiversity index | 48.50 | 95.50 |
 | Species richness | 2 | 12 |
 | Plant water use per day | 14131 L | 16723 L |
 

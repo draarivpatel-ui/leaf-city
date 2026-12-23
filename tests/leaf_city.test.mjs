@@ -1215,13 +1215,13 @@ test('67. Layer score counts canopy tree, small tree, shrub, and bed once each',
   assert.equal(two.layerScore, 0.5);
 });
 
-test('68. The canonical two-species example scores exactly 68', () => {
+test('68. The canonical two-species example scores exactly 57', () => {
   const library = {
     alpha: { layer: 'canopy-tree', bloomMonths: [1, 2, 3], pollinatorValue: 0.8, nativeTags: ['na-east'] },
     beta: { layer: 'shrub', bloomMonths: [4, 5, 6], pollinatorValue: 0.8, nativeTags: ['na-east'] },
   };
   const components = E.computeDiversityComponents(areas(['alpha', 10], ['beta', 10]), library, 'na-east');
-  close(components.score, 68);
+  close(components.score, 57);
   close(components.shannon, Math.log(2));
   close(components.pollinatorScore, 0.8);
 });
@@ -1645,8 +1645,8 @@ test('79. The demo factory is byte-stable, fictional, and reproduces every canon
   check(p.microclimate.targetHardscapeAreaM2, 1250, 'proposed target');
   check(b.microclimate.airTemperatureScreeningCentralC, 0.32375, 'baseline air');
   check(p.microclimate.airTemperatureScreeningCentralC, 4.6228125, 'proposed air');
-  check(b.biodiversity.score, 56.969726001413, 'baseline biodiversity');
-  check(p.biodiversity.score, 84.286231721127, 'proposed biodiversity');
+  check(b.biodiversity.score, 48.50000000000001, 'baseline biodiversity');
+  check(p.biodiversity.score, 95.5, 'proposed biodiversity');
   assert.equal(b.biodiversity.richness, 2);
   assert.equal(p.biodiversity.richness, 12);
   check(b.biodiversity.shannon, 0.522077063913, 'baseline shannon');
@@ -1726,7 +1726,7 @@ test('80. Runtime sources stay offline and free of em and en dashes, and the ser
   assert.equal(worker.includes('fetch(request'), true);
   assert.equal(/fetch\((?!request\b)/.test(worker), false, 'service worker fetch must reuse the request');
   assert.equal(/https?:\/\//.test(worker), false);
-  assert.match(worker, /'leaf-city-shell-v1'/);
+  assert.match(worker, /'leaf-city-shell-v2'/);
   assert.match(worker, /'leaf-city-shell-'/);
   assert.match(worker, /\.startsWith\(/);
   assert.match(worker, /'\.\/index\.html'/);
@@ -2017,4 +2017,70 @@ test('bloom calendar ink and the core text pairs hold 4.5 to 1 in both themes', 
       assert.ok(ratio(tokens[ink], tokens[fill]) >= 4.5, theme + ink + ' on ' + fill + ' ' + ratio(tokens[ink], tokens[fill]).toFixed(2));
     }
   });
+});
+
+// Regression tests for result-card, biodiversity, inspect-crowding, and zoom-reset fixes
+
+test('81. Adding the 12 demo trees never drops Year-5 biodiversity below removing them', () => {
+  const full = E.createDemoProject();
+  const noTrees = E.createDemoProject();
+  noTrees.plantings = noTrees.plantings.filter((p) => !(p.phase === 'proposed' && p.kind === 'tree'));
+  const withResult = E.computeAll(E.validateProject(full));
+  const withoutResult = E.computeAll(E.validateProject(noTrees));
+  assert.ok(withResult.proposed.biodiversity.score >= withoutResult.proposed.biodiversity.score);
+  assert.ok(withResult.proposed.biodiversity.richness > withoutResult.proposed.biodiversity.richness);
+});
+
+test('82. Adding a native canopy tree to a pollinator meadow never lowers the biodiversity score', () => {
+  const meadow = { id: 'meadow', phase: 'proposed', kind: 'herb-bed', shape: rect(2, 2, 8, 8),
+    speciesMix: [{ speciesId: 'butterfly-milkweed', share: 0.5 }, { speciesId: 'purple-coneflower', share: 0.5 }],
+    groundAction: 'plant-pervious', pitRadiusMm: null };
+  const meadowOnly = siteProject(20, 20);
+  meadowOnly.plantings.push(meadow);
+  const withTree = siteProject(20, 20);
+  withTree.plantings.push(meadow, tree('oak-1', 'live-oak', circle(15, 15, 5)));
+  assert.ok(compute(withTree).proposed.biodiversity.score >= compute(meadowOnly).proposed.biodiversity.score);
+});
+
+test('83. Pollinator score is non-diluting: a large low-value crown never dilutes a high-value bed', () => {
+  const withOak = E.computeDiversityComponents(areas(['live-oak', 1000], ['butterfly-milkweed', 1]), LIBRARY, 'na-southeast');
+  const alone = E.computeDiversityComponents(areas(['butterfly-milkweed', 1]), LIBRARY, 'na-southeast');
+  assert.equal(withOak.pollinatorScore, alone.pollinatorScore);
+});
+
+test('84. Result cards show the change as headline value with baseline -> proposed detail and runoff attribution', () => {
+  const app = pageSource('src/app.js');
+  assert.ok(app.includes('signed(delta.canopyAreaBenefitM2'), 'canopy value must show the change');
+  assert.ok(app.includes("fmtArea(base.canopy.canopyAreaM2) + ' -> ' + fmtArea(plan.canopy.canopyAreaM2)"), 'canopy detail must show baseline -> proposed');
+  assert.ok(app.includes('reductionText(delta.combinedRunoffVolumeReductionM3'), 'runoff value must show the reduction');
+  assert.ok(app.includes("fmtRunoff(base.stormwater.combinedRunoffVolumeM3) + ' -> ' + fmtRunoff(plan.stormwater.combinedRunoffVolumeM3)"), 'runoff detail must show baseline -> proposed');
+  assert.ok(app.includes('reductionText(delta.rationalPeakFlowReductionM3s'), 'peak value must show the reduction');
+  assert.ok(app.includes("fmtFlow(base.stormwater.rationalPeakFlowM3s) + ' -> ' + fmtFlow(plan.stormwater.rationalPeakFlowM3s)"), 'peak detail must show baseline -> proposed');
+  assert.ok(app.includes('Cover change') && app.includes('canopy interception'), 'runoff must attribute cover change vs canopy interception');
+  assert.ok(app.includes('connectedInterceptionCreditM3') && app.includes('scsRunoffVolumeReductionM3'), 'attribution must use interception credit and SCS reduction');
+});
+
+test('85. Repeated warning types are grouped into collapsible details elements', () => {
+  const app = pageSource('src/app.js');
+  assert.ok(app.includes('groups.has(warning.code)') && app.includes('groups.get(warning.code).push(warning)'), 'warnings must be grouped by code');
+  assert.ok(app.includes("el('details', { class: 'warning-group' })"), 'repeated warnings must fold into details');
+  assert.ok(app.includes('warning-group-single'), 'single warnings must render inline');
+  assert.equal(app.includes('warnings.slice(0, 6)'), false, 'old slice-to-6 pattern must be removed');
+});
+
+test('86. Window resize preserves user zoom and pan via the userAdjusted flag', () => {
+  const app = pageSource('src/app.js');
+  assert.ok(app.includes('userAdjusted'), 'view must track userAdjusted');
+  assert.ok(app.includes('view.userAdjusted = true'), 'zoom and pan must set userAdjusted');
+  assert.ok(app.includes('if (!view.userAdjusted) fitView()'), 'resize must skip fitView when user adjusted');
+  assert.ok(app.includes('view.userAdjusted = false'), 'fitView must reset userAdjusted');
+});
+
+test('87. MIT LICENSE file exists and the README references it', () => {
+  const root = new URL('../', import.meta.url);
+  assert.equal(existsSync(new URL('LICENSE', root)), true);
+  const license = readFileSync(new URL('LICENSE', root), 'utf8');
+  assert.ok(license.includes('MIT License') && license.includes('Permission is hereby granted'));
+  const readme = readFileSync(new URL('README.md', root), 'utf8');
+  assert.ok(readme.includes('LICENSE') && readme.includes('Every headline metric card carries'));
 });

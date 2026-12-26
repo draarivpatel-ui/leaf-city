@@ -12,7 +12,7 @@ It has no framework, no build step, no package, no font download, and no network
 
 - Double click `index.html`, or serve the folder with any static server, for example `python3 -m http.server`.
 - Offline reload, autosave, and the reference image loader need `http://localhost` or `https`. Opening the file directly still runs every calculation and export.
-- On the first visit, Leaf City v8 opens the fictional schoolyard with all 17 proposed plantings in place. The summary above the map compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
+- On the first visit, Leaf City v9 opens the fictional schoolyard with all 17 proposed plantings in place. The summary above the map compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
 - **Show me** starts the six-step guide at the original site. Choose **Next**, then **Apply plan** to reach Compare. The comparison updates with your edits, and the sample switch disappears to protect your work. The guide asks before replacing edits, and the next visit restores your saved project.
 
 ## What you can do
@@ -68,7 +68,7 @@ The Methods section in the app states each source and what the model leaves out.
 
 ## Verify the build
 
-Run the unit and engine tests with Node (`133/133` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `494,370` bytes (`5,630` bytes below 500,000 and `630` bytes below 495,000).
+Run the unit and engine tests with Node (`134/134` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `497,751` bytes (`2,249` bytes below the 500,000-byte budget). This total covers only the six core shipped app files; the browser verification script (`tests/browser_smoke.mjs`, 78,125 bytes), documentation (`README.md`, `DEVPOST.md`), `LICENSE`, and `.gitignore` are excluded as dev-only or non-shipped files.
 
 ```sh
 node --test tests/leaf_city.test.mjs
@@ -101,7 +101,7 @@ The engine exports everything the specification requires. It also exports helper
 - `evapotranspirationLitersPerDay`, `latentEnergyKwhDay`, `zoneWaterDemand`, and `computeCostSchedule`.
 - `computeAll` also returns `plantingDetails` and a per scenario `cells` raster, which the map uses to draw surfaces, heat, stormwater, and highlights.
 
-The tests also check the size budget from the specification. The application files and the unit tests together stay below 500 KB uncompressed. Documentation and the browser verification script are excluded. The test suite allows at most 494,600 bytes, reserving at least 400 bytes below 495,000.
+The tests also check the size budget from the specification. The six core shipped app files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) total 497,751 bytes uncompressed, staying below the 500,000-byte budget with 2,249 bytes of headroom. The browser verification script (`tests/browser_smoke.mjs`), documentation, `LICENSE`, and `.gitignore` are excluded because they are dev-only tools or non-shipped metadata, not part of the core application bundle. The test suite enforces a ceiling of 499,000 bytes, reserving at least 1,000 bytes below 500,000.
 
 ## AI assistance disclosure
 

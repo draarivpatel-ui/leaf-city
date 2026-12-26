@@ -3039,12 +3039,12 @@
 
   function csvText(value) {
     const text = String(value);
-    return csvField(/^[=+\-@]/.test(text) ? "'" + text : text);
+    return csvField(/^[=+\-@\t\r]/.test(text) ? "'" + text : text);
   }
 
-  function csvDocument(header, rows) {
+  function csvDocument(header, rows, textColumns) {
     const lines = [header.join(',')];
-    for (let i = 0; i < rows.length; i += 1) lines.push(rows[i].map(csvField).join(','));
+    for (let i = 0; i < rows.length; i += 1) lines.push(rows[i].map((value, column) => (textColumns[column] ? csvText(value) : csvField(value))).join(','));
     return lines.join('\n') + '\n';
   }
 
@@ -3140,7 +3140,7 @@
     add('maintenance', 'installation_cost_units', 'project', budget.totals.installationCostUnits, 'generic cost units', PLANNING);
     add('maintenance', 'ten_year_cost_units', 'project', budget.totals.tenYearCostUnits, 'generic cost units', PLANNING);
     rows.sort((a, b) => bytesCompare(a[0], b[0]) || bytesCompare(a[1], b[1]) || bytesCompare(a[2], b[2]));
-    return csvDocument(['section', 'key', 'phase', 'value', 'unit', 'method', 'note'], rows);
+    return csvDocument(['section', 'key', 'phase', 'value', 'unit', 'method', 'note'], rows, [true, true, true, false, true, true, true]);
   }
 
   function buildPlantingsCsv(project, result) {
@@ -3162,8 +3162,9 @@
     }
     rows.sort((a, b) => bytesCompare(a[1], b[1]) || bytesCompare(a[2], b[2]) || bytesCompare(a[0], b[0]) || bytesCompare(a[3], b[3]));
     const lines = ['id,phase,kind,species_id,species_name,share,area_or_count,unit,native_for_region,bloom_months,water_need,maintenance_hours_per_year,installation_cost_units'];
+    const NUMERIC_COLUMNS = new Set([5, 6, 11, 12]);
     for (let i = 0; i < rows.length; i += 1) {
-      lines.push(rows[i].map((value, column) => (column === 4 ? csvText(value) : csvField(value))).join(','));
+      lines.push(rows[i].map((value, column) => (NUMERIC_COLUMNS.has(column) ? csvField(value) : csvText(value))).join(','));
     }
     return lines.join('\n') + '\n';
   }

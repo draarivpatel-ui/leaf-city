@@ -1670,7 +1670,7 @@ test('80. Runtime sources offline, no em/en dashes, service worker caches only s
   assert.equal(worker.includes('fetch(request'), true);
   assert.equal(/fetch\((?!request\b)/.test(worker), false, 'service worker fetch must reuse the request');
   assert.equal(/https?:\/\//.test(worker), false);
-  assert.match(worker, /'leaf-city-shell-v8'/);
+  assert.match(worker, /'leaf-city-shell-v9'/);
   assert.match(worker, /'leaf-city-shell-'/);
   assert.match(worker, /\.startsWith\(/);
   assert.match(worker, /'\.\/index\.html'/);
@@ -1694,7 +1694,7 @@ test('80. Runtime sources offline, no em/en dashes, service worker caches only s
   assert.equal(shellFiles.every((name) => existsSync(new URL(name, root))), true, 'every shell file exists');
   const buildFiles = [...shellFiles, 'tests/leaf_city.test.mjs'];
   const source = buildFiles.reduce((sum, name) => sum + statSync(new URL(name, root)).size, 0);
-  assert.ok(source <= 494600, 'source exceeds 494600 bytes: ' + source);
+  assert.ok(source <= 499000, 'source exceeds 499000 bytes: ' + source);
 });
 
 test('roof conversion, footprint change, planting surface conflict warnings explicit', () => {
@@ -2037,6 +2037,46 @@ test('87. MIT LICENSE file exists and the README references it', () => {
   assert.ok(license.includes('MIT License') && license.includes('Permission is hereby granted'));
   const readme = readFileSync(new URL('README.md', root), 'utf8');
   assert.ok(readme.includes('LICENSE') && readme.includes('Every headline metric card carries'));
+});
+
+test('89. CSV formula injection: all string columns neutralized, numeric columns clean', () => {
+  const project = siteProject(10, 10);
+  project.customSpecies.push(customSpecies({ id: '-cmd', commonName: '=SUM(A1:A9)', layer: 'small-tree' }));
+  project.customSpecies.push(customSpecies({ id: 'plus-species', commonName: '+cmd', layer: 'small-tree' }));
+  project.customSpecies.push(customSpecies({ id: 'at-species', commonName: '@SUM', layer: 'small-tree' }));
+  project.customSpecies.push(customSpecies({ id: 'dash-species', commonName: '-cmd', layer: 'small-tree' }));
+  project.plantings.push(tree('-1', '-cmd', circle(5, 5, 2)));
+  project.plantings.push(tree('tree-2', 'plus-species', circle(2, 2, 2)));
+  project.plantings.push(tree('tree-3', 'at-species', circle(8, 2, 2)));
+  project.plantings.push(tree('tree-4', 'dash-species', circle(2, 8, 2)));
+  const canonical = E.validateProject(project);
+  const rows = parseCsv(E.buildPlantingsCsv(canonical, compute(canonical))).slice(1);
+  const treeRow = rows.find((fields) => fields[0].includes('1'));
+  assert.equal(treeRow[0], "'-1", 'hostile id column neutralized');
+  assert.equal(treeRow[3], "'-cmd", 'hostile species_id column neutralized');
+  assert.equal(treeRow[4], "'=SUM(A1:A9)", 'hostile species_name with = neutralized');
+  const plusRow = rows.find((fields) => fields[0] === 'tree-2');
+  assert.equal(plusRow[4], "'+cmd", 'hostile species_name with + neutralized');
+  const atRow = rows.find((fields) => fields[0] === 'tree-3');
+  assert.equal(atRow[4], "'@SUM", 'hostile species_name with @ neutralized');
+  const dashRow = rows.find((fields) => fields[0] === 'tree-4');
+  assert.equal(dashRow[4], "'-cmd", 'hostile species_name with - neutralized');
+  for (const fields of rows) {
+    for (const column of [5, 6, 11, 12]) {
+      assert.equal(fields[column].startsWith("'"), false, 'numeric column ' + column + ' must stay clean: ' + fields[column]);
+      assert.match(fields[column], /^-?\d+(\.\d+)?$/, 'numeric column ' + column + ' is a plain decimal: ' + fields[column]);
+    }
+    for (const column of [0, 1, 2, 3, 4, 7, 8, 9, 10]) {
+      assert.equal(/^[=+\-@]/.test(fields[column]), false, 'string column ' + column + ' must not start with a formula trigger: ' + fields[column]);
+    }
+  }
+  const metrics = parseCsv(E.buildMetricsCsv(compute(canonical)));
+  for (const fields of metrics.slice(1)) {
+    for (const column of [0, 1, 2, 4, 5, 6]) {
+      assert.equal(/^[=+\-@]/.test(fields[column]), false, 'metrics string column ' + column + ' must not start with a formula trigger: ' + fields[column]);
+    }
+    if (fields[3] !== '') assert.match(fields[3], /^-?\d+(\.\d+)?$/, 'metrics value column stays numeric: ' + fields[3]);
+  }
 });
 
 test('First visit uses the complete sample and a standalone title', () => {

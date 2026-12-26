@@ -3520,8 +3520,8 @@
     if (!restored) state.project = E.validateProject(E.createDemoProject({ includeProposed: false }));
     applyLayout();
     state.startupNote = restored
-      ? 'Restored the plan saved in this browser. Choose Judge demo for a guided tour.'
-      : 'Sample schoolyard loaded. Choose Judge demo for a guided tour, or New project to start fresh.';
+      ? 'Restored the plan saved in this browser. Choose Show me for a guided tour.'
+      : 'Sample schoolyard loaded. Choose Show me for a guided tour, or New project to start fresh.';
     recompute();
     renderAll();
     registerServiceWorker();

@@ -2956,7 +2956,7 @@
         return;
       }
       const groupDetails = el('details', { class: 'warning-group' });
-      const groupSummary = el('summary', { text: group.length + ' ' + E.noteLabel(code, group.length) + ' warnings' });
+      const groupSummary = el('summary', { text: group.length + ' ' + E.noteLabel(code, group.length) });
       const groupList = el('ul');
       group.forEach((warning) => {
         const item = el('li');

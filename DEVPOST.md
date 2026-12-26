@@ -44,6 +44,6 @@ AI agents helped plan the project before the event and wrote application code, t
 
 - Unit and integration tests: `node --test tests/leaf_city.test.mjs` (133/133 passing)
 - Browser smoke test: `node tests/browser_smoke.mjs` (131/131 checks passing)
-- Total source size of the six core files including the unit tests: 494,065 bytes (5,935 bytes headroom under 500,000, 935 bytes below 495,000)
+- Total source size of the six core files including the unit tests: 494,051 bytes (5,949 bytes headroom under 500,000, 949 bytes below 495,000)
 - Zero external dependencies, zero network requests, zero em or en dashes in runtime sources
 - Works fully offline after first load via service worker cache

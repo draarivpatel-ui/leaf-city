@@ -499,7 +499,8 @@ async function main() {
     await clickSelector('#guideNextBtn');
     check('methods step opens the methods panel', await evaluate(() => Array.from(document.querySelectorAll('.evidence-panel .methods')).some((node) => node.open)));
     await clickSelector('#guideNextBtn');
-    check('export step opens the export menu without exporting', await evaluate(() => document.getElementById('exportMenu').open) && readdirSync(DOWNLOADS).length === 0);
+    // Headless Chromium can drop its own downloads.html into the temp folder, so only non-browser files count as exports.
+    check('export step opens the export menu without exporting', await evaluate(() => document.getElementById('exportMenu').open) && readdirSync(DOWNLOADS).filter((name) => !name.startsWith('downloads.html')).length === 0);
     await clickSelector('#exportCloseBtn');
     await clickSelector('#guideFinishBtn');
     check('guide closes on Finish', await evaluate(() => document.getElementById('guidePanel').hidden));

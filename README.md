@@ -68,7 +68,7 @@ The Methods section in the app states each source and what the model leaves out.
 
 ## Verify the build
 
-Run the unit and engine tests with Node (`133/133` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `494,065` bytes (`5,935` bytes below 500,000 and `935` bytes below 495,000).
+Run the unit and engine tests with Node (`133/133` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `494,051` bytes (`5,949` bytes below 500,000 and `949` bytes below 495,000).
 
 ```sh
 node --test tests/leaf_city.test.mjs

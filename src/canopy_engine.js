@@ -238,7 +238,6 @@
     return text.slice(0, end);
   }
 
-  // Rounds half from zero at display increment, drops trailing zeros.
   function formatNumber(value, increment) {
     if (value === null || value === undefined || !Number.isFinite(value)) return 'not applicable';
     let text = trimFixed(Number(value).toFixed(decimalsOf(increment)));
@@ -246,12 +245,21 @@
     return text;
   }
 
-  // Export: 12 fixed decimals, trailing zeros trimmed, no exponent.
   function formatExportNumber(value) {
     if (value === null || value === undefined) return '';
     let text = trimFixed(Number(value).toFixed(12));
     if (text === '-0' || text === '') text = '0';
     return text;
+  }
+
+  // Plan note label with singular and plural forms, like "1 shape clipped" and "5 shapes clipped".
+  function noteLabel(code, count) {
+    const words = code.split('-');
+    const last = words[words.length - 1];
+    if (count === 1) return (code === 'close-trunks' ? 'close trunk' : words.join(' '));
+    if (code === 'shape-clipped') return 'shapes clipped';
+    if (last === 'trunks') return words.join(' ');
+    return words.slice(0, -1).join(' ') + ' ' + last + (/(s|x|z|ch|sh)$/.test(last) ? 'es' : 's');
   }
 
   function bytesCompare(a, b) {
@@ -476,7 +484,6 @@
     };
   }
 
-  // Share-weighted planting properties, rows in order.
   function effectiveSpeciesProperties(speciesMix, speciesById, season, modelOverrides) {
     let effectiveKc = 0;
     let effectiveLAI = 0;
@@ -711,7 +718,6 @@
     return litersPerDay * 2.45 / 3.6;
   }
 
-  // Growing-season irrigation demand for hydrozone in year.
   function zoneWaterDemand(input) {
     const dailyDemandDepthMm = input.et0DemandMmDay * input.zoneKcSeasonal;
     const seasonalDemandDepthMm = dailyDemandDepthMm * input.growingSeasonDays;
@@ -802,7 +808,6 @@
     };
   }
 
-  // Largest integer strictly below numerator/denominator for integers.
   function supBelowQuotient(numerator, denominator) {
     const quotient = Math.trunc(numerator / denominator);
     const remainder = numerator - denominator * quotient;
@@ -881,7 +886,6 @@
     }
   }
 
-  // Included boundary cell indices for a shape, sorted ascending.
   function collectShapeCells(shape, grid) {
     const out = [];
     visitShapeRows(shape, (j, ranges) => {
@@ -899,7 +903,6 @@
     return Uint32Array.from(out);
   }
 
-  // Lattice cells covered by a shape before boundary clipping.
   function countShapeCells(shape) {
     let count = 0;
     visitShapeRows(shape, (j, ranges) => {
@@ -1077,9 +1080,9 @@
       { id: 'demo-surface-dark-roof', phase: 'baseline', surfaceType: 'roof-dark', shape: demoRect(48, 26, 25, 18) },
     ];
     const existing = [
-      ['demo-existing-redbud-1', 'redbud', 10, 42, 4],
-      ['demo-existing-serviceberry', 'serviceberry', 20, 44, 3],
-      ['demo-existing-redbud-2', 'redbud', 70, 5, 4],
+      ['demo-existing-redbud-1', 'redbud', 22, 5, 4],
+      ['demo-existing-serviceberry', 'serviceberry', 64, 4, 3],
+      ['demo-existing-redbud-2', 'redbud', 56, 5, 4],
     ];
     project.plantings = existing.map((row) => {
       const planting = demoTree(row[0], 'baseline', row[2], row[3], row[4]);
@@ -1088,12 +1091,12 @@
     });
     if (includeProposed) {
       const large = [
-        ['live-oak', 6, 4, 9], ['red-maple', 24, 4, 7.5], ['live-oak', 42, 4, 9],
-        ['live-oak', 2, 14, 9], ['red-maple', 2, 26, 7.5], ['live-oak', 10, 30, 9],
-        ['red-maple', 26, 30, 7.5], ['live-oak', 42, 30, 9],
+        ['live-oak', 12, 27.5, 8], ['red-maple', 57, 23, 6.5], ['live-oak', 28.5, 27.5, 8],
+        ['live-oak', 20.5, 41.5, 8], ['red-maple', 72.5, 15, 6.5], ['live-oak', 37, 41.5, 8],
+        ['red-maple', 73, 31, 6.5], ['live-oak', 46, 12, 8],
       ];
       const small = [
-        ['redbud', 52, 24, 4], ['serviceberry', 64, 24, 3], ['redbud', 74, 30, 4], ['serviceberry', 52, 46, 3],
+        ['redbud', 31, 5, 4], ['serviceberry', 48, 46.5, 3], ['redbud', 60, 45, 4], ['serviceberry', 70, 45, 3],
       ];
       large.forEach((row, i) => {
         const planting = demoTree('demo-tree-large-' + (i + 1), 'proposed', row[1], row[2], row[3]);
@@ -1112,8 +1115,8 @@
         shape: demoRect(8, 8, 24, 12.5),
         speciesMix: [
           { speciesId: 'butterfly-milkweed', share: 0.25 },
-          { speciesId: 'little-bluestem', share: 0.5 },
-          { speciesId: 'purple-coneflower', share: 0.25 },
+          { speciesId: 'purple-coneflower', share: 0.5 },
+          { speciesId: 'black-eyed-susan', share: 0.25 },
         ],
         groundAction: 'depave-plant',
         pitRadiusMm: null,
@@ -1122,7 +1125,7 @@
         id: 'demo-shrub-mass',
         phase: 'proposed',
         kind: 'shrub-mass',
-        shape: demoRect(10, 38, 25, 10),
+        shape: demoRect(4, 0.5, 14, 5.5),
         speciesMix: [
           { speciesId: 'beautyberry', share: 0.4 },
           { speciesId: 'yaupon', share: 0.6 },
@@ -1131,9 +1134,9 @@
         pitRadiusMm: null,
       });
       const beds = [
-        ['wild-bergamot', 36, 38, 6, 6],
-        ['black-eyed-susan', 36, 1, 8, 5],
-        ['goldenrod', 75, 38, 5, 8],
+        ['wild-bergamot', 36, 1, 12, 4],
+        ['little-bluestem', 0.5, 10, 3, 12],
+        ['goldenrod', 62, 45, 16, 4],
       ];
       beds.forEach((row, i) => {
         project.plantings.push({
@@ -2082,7 +2085,6 @@
     return { type: 'circle', cx: planting.shape.cx, cy: planting.shape.cy, r: Math.max(0, scaled) };
   }
 
-  // Season-independent and season-specific planting coefficients for models.
   function plantingModel(project, planting, library) {
     const overrides = project.settings.modelOverrides;
     const leafOn = effectiveSpeciesProperties(planting.speciesMix, library, 'leaf-on', overrides);
@@ -3413,6 +3415,7 @@
     plantingModel,
     formatNumber,
     formatExportNumber,
+    noteLabel,
     idealShapeAreaM2,
     shapeBounds,
     countShapeCells,

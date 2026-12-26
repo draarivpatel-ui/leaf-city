@@ -264,7 +264,7 @@ a {
 
 .btn-tool,
 .header-actions .btn {
-  min-height: 36px;
+  min-height: 32px;
 }
 
 label,
@@ -533,25 +533,26 @@ select[aria-invalid="true"] {
 }
 
 #sample {
-  padding: 8px 12px 12px;
+  padding: 6px 12px 8px;
   background: var(--surface-2);
 }
 
 #sample .button-row {
   min-height: 32px;
   justify-content: space-between;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 #sampleStats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  gap: 2px 6px;
   font-size: 12px;
 }
 
 #sampleStats strong {
-  display: block;
+  display: inline;
+  margin-left: 4px;
   color: var(--accent-strong);
   font-size: 14px;
 }
@@ -560,8 +561,8 @@ select[aria-invalid="true"] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 6px;
+  padding: 6px 10px;
   background: var(--surface);
   border-bottom: 1px solid var(--border-soft);
 }
@@ -580,7 +581,7 @@ select[aria-invalid="true"] {
 }
 
 .layer-toggles .choice {
-  min-height: 28px;
+  min-height: 24px;
   font-size: 13px;
 }
 
@@ -683,7 +684,7 @@ select[aria-invalid="true"] {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  padding: 6px 12px;
+  padding: 4px 10px;
   font: 12px var(--font-mono);
   color: var(--muted);
   background: var(--surface);
@@ -756,7 +757,7 @@ select[aria-invalid="true"] {
 
 .evidence-panel {
   overflow: auto;
-  padding: 16px;
+  padding: 12px;
   background: var(--surface);
   border-left: 1px solid var(--border-soft);
 }
@@ -769,7 +770,7 @@ select[aria-invalid="true"] {
 .evidence-note {
   font-size: 13px;
   color: var(--muted);
-  margin: 4px 0 12px;
+  margin: 2px 0 8px;
 }
 
 .warning-strip {
@@ -804,15 +805,15 @@ select[aria-invalid="true"] {
 .impact-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
 }
 
 .impact-card {
   display: grid;
   gap: 2px;
   align-content: start;
-  min-height: 84px;
-  padding: 10px 12px;
+  min-height: 0;
+  padding: 8px 10px;
   text-align: left;
   background: var(--surface-2);
   color: var(--text);
@@ -844,7 +845,7 @@ select[aria-invalid="true"] {
 }
 
 .impact-value {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 650;
   line-height: 1.2;
   transition: opacity 200ms linear;
@@ -1279,6 +1280,18 @@ dialog h2 {
     padding-left: 3mm;
     margin: 2mm 0;
   }
+}
+
+/* Short desktop viewports get a taller row and slimmer chrome so the map keeps most of the screen. */
+@media (min-width: 1180px) and (max-height: 860px) {
+  .workspace { grid-template-rows: minmax(560px, 980px); }
+  .map-inspector { min-height: 132px; }
+  #sampleStats { grid-template-columns: repeat(2, 1fr); }
+  .layer-toggles { gap: 2px 8px; }
+  .layer-toggles .choice { font-size: 12px; }
+  .map-status .btn { min-height: 24px; padding: 2px 8px; }
+  .impact-card { padding: 6px 8px; }
+  .impact-label, .impact-note, .impact-detail { font-size: 11px; }
 }
 
 /* Responsive */

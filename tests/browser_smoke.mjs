@@ -6,7 +6,7 @@
  * drawing, editing, undo, units, themes, exports, project files, autosave, offline reload, print, reduced
  * motion, the responsive layouts, and a keyboard-only run of the guide all behave. The analysis year, typed
  * coordinates and site sizes, override keys, card labels, and keyboard-only creation are checked against the
- * engine, text contrast is measured in both themes, and the Compare step layout, the folded plan notes, and
+ * engine, text contrast is measured in both themes, and the Compare step layout, the clean sample plan notes, and
  * the refusal message below the map tools are checked. Screenshots, the PDF, and downloads go to a temporary
  * folder that is deleted.
  *
@@ -355,7 +355,7 @@ async function main() {
         !document.querySelector('header p, header .tagline');
     }));
     const stats = () => evaluate(() => Array.from(document.querySelectorAll('#sampleStats strong'), node => node.textContent));
-    const expected = ['129.5 → 1,689.9 m²', '1,550 → 1,250 m²', '124.9 → 97.4 m³', '0.03 → 5.45 °C', '48.5 → 95.5', '2 → 12'];
+    const expected = ['129.5 → 1,619 m²', '1,550 → 1,250 m²', '124.9 → 101.9 m³', '0.4 → 6.78 °C', '48.5 → 95.5', '2 → 12'];
     const landing = await stats();
     const visibleSample = () => evaluate(() => {
       const box = document.getElementById('sample').getBoundingClientRect();
@@ -363,10 +363,24 @@ async function main() {
     });
     check('the first render shows all six existing and proposed values above the fold', await visibleSample() && landing.join('|') === expected.join('|'), landing.join(', '));
     const proposedCount = () => evaluate(() => document.querySelectorAll('#objectSelect option[value^="planting:demo-"]:not([value^="planting:demo-existing"])').length);
-    check('the landing map and impact cards have all 17 proposals and a live gain', await proposedCount() === 17 && canopy === '+1,560.4 m²' &&
-      (await text('#cardCoolingValue')).includes('5.45 °C') && (await text('#cardBiodiversityDetail')).includes('48.5 -> 95.5') &&
+    check('the landing map and impact cards have all 17 proposals and a live gain', await proposedCount() === 17 && canopy === '+1,489.5 m²' &&
+      (await text('#cardCoolingValue')).includes('6.78 °C') && (await text('#cardBiodiversityDetail')).includes('48.5 -> 95.5') &&
       !(await text('#impactCards')).includes('no change yet') && (await text('#sampleToggle')) === 'Show existing', canopy);
     await shot('01-desktop-applied');
+    await setViewport(1280, 800);
+    const wide = await evaluate(() => {
+      const stage = document.getElementById('mapStage').getBoundingClientRect();
+      const fold = window.innerHeight;
+      const ids = ['cardCanopy', 'cardCooling', 'cardRunoff', 'cardBiodiversity', 'cardPeak', 'cardWater', 'sampleToggle', 'judgeDemoBtn'];
+      const aboveFold = ids.every((id) => {
+        const box = document.getElementById(id).getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= fold && box.left >= 0 && box.right <= window.innerWidth;
+      });
+      return { stage: Math.round(stage.height), top: Math.round(stage.top), aboveFold, overflow: document.documentElement.scrollWidth - window.innerWidth, notesHidden: document.getElementById('warningStrip').hidden };
+    });
+    check('the map stage is at least 575 px tall on first view at 1280 by 800', wide.stage >= 575, wide.stage + ' px from y ' + wide.top);
+    check('all six cards, the sample toggle, and Show me sit above the fold at 1280 by 800 with no sideways overflow and zero plan notes', wide.aboveFold && wide.overflow <= 0 && wide.notesHidden === true, JSON.stringify(wide));
+    await shot('01c-desktop-1280');
     await setViewport(360, 740);
     check('the sample comparison, toggle and map fit on a phone', await visibleSample() && await overflow() <= 0 &&
       await evaluate(() => document.getElementById('mapStage').getBoundingClientRect().bottom <= document.getElementById('leftRail').getBoundingClientRect().top + 1));
@@ -397,7 +411,7 @@ async function main() {
       document.getElementById('sampleTitle').textContent.startsWith('Schoolyard') && document.getElementById('displayUnits').value === 'imperial');
     await setSelect('#displayUnits', 'imperial');
     const imperialGain = await text('#cardCanopyValue');
-    check('the imperial sample headline converts the unrounded canopy gain', imperialGain === '+16,795.7 ft²' && await intact(), imperialGain);
+    check('the imperial sample headline converts the unrounded canopy gain', imperialGain === '+16,032.8 ft²' && await intact(), imperialGain);
     await waitFor(savedProject, p => p?.site.displayUnits === 'imperial', 'imperial units to save');
     await cdp.send('Page.reload', {}, sid);
     await loaded();
@@ -447,13 +461,13 @@ async function main() {
     await clickSelector('#applyPlanBtn');
     const afterPlan = await waitFor(() => text('#cardCanopyValue'), (value) => value !== beforePlan, 'the proposed plan to change canopy');
     check('Apply plan adds the 17 proposed plantings and lands on the comparison in three clicks', afterPlan !== beforePlan && (await text('#guideStepLabel')) === 'Step 3 of 6', beforePlan + ' to ' + afterPlan);
-    check('canopy card shows the change with baseline -> proposed in the detail', afterPlan.includes('+') && (await text('#cardCanopyDetail')).includes('1,689.9'), afterPlan + ' | ' + await text('#cardCanopyDetail'));
+    check('canopy card shows the change with baseline -> proposed in the detail', afterPlan.includes('+') && (await text('#cardCanopyDetail')).includes('1,619'), afterPlan + ' | ' + await text('#cardCanopyDetail'));
     check('compare mode turns on for the comparison step', await evaluate(() => document.getElementById('compareBtn').getAttribute('aria-pressed') === 'true'));
     check('comparison chart draws paired bars for every measure', await evaluate(() => document.querySelectorAll('#compareChart rect.bar-proposed').length >= 6 && document.querySelectorAll('#compareChart text.bar-proposed-value').length === document.querySelectorAll('#compareChart text.bar-value').length / 2));
     check('planting day comparison sits beside the year selector', await evaluate(() => !document.getElementById('yearComparison').hidden && document.querySelectorAll('#yearComparison tr').length >= 5));
     await shot('02-desktop-compare');
 
-    // The Compare step keeps the four key numbers on screen without scrolling, with the plan notes folded
+    // The Compare step keeps the four key numbers on screen without scrolling, and the finished sample shows no plan notes
     const keyNumbersOffScreen = () => evaluate(() => {
       const panel = document.getElementById('evidencePanel').getBoundingClientRect();
       return ['cardCanopyValue', 'cardCoolingValue', 'cardRunoffValue', 'cardBiodiversityValue'].filter((id) => {
@@ -462,17 +476,13 @@ async function main() {
       });
     });
     const planNotes = () => evaluate(() => {
-      const details = document.querySelector('#warningStrip details');
-      return { open: details ? details.open : null, summary: details ? details.querySelector('summary').textContent : '', strip: Math.round(document.getElementById('warningStrip').getBoundingClientRect().height) };
+      const strip = document.getElementById('warningStrip');
+      const details = strip.querySelector('details');
+      return { hidden: strip.hidden, open: details ? details.open : null, summary: details ? details.querySelector('summary').textContent : '', text: strip.textContent, strip: Math.round(strip.getBoundingClientRect().height) };
     });
     const folded = await planNotes();
     const off900 = await keyNumbersOffScreen();
-    check('after Apply plan at 1440 by 900 the four key numbers are on screen without scrolling, above the plan notes folded to one summary line', off900.length === 0 && folded.open === false && folded.strip < 120, 'off screen ' + JSON.stringify(off900) + ', notes ' + JSON.stringify(folded));
-    await clickSelector('#warningStrip summary');
-    const opened = await planNotes();
-    await clickSelector('#warningStrip summary');
-    const closedAgain = await planNotes();
-    check('the plan notes open from their summary line and fold again', opened.open === true && /^Hide the \d+ notes$/.test(opened.summary) && opened.strip > folded.strip && closedAgain.open === false && /^Show the \d+ notes$/.test(closedAgain.summary) && closedAgain.strip === folded.strip, opened.summary + ' at ' + opened.strip + ' px, then ' + closedAgain.summary + ' at ' + closedAgain.strip + ' px');
+    check('after Apply plan at 1440 by 900 the four key numbers are on screen without scrolling and the finished sample shows zero plan notes', off900.length === 0 && folded.hidden === true && folded.strip === 0, 'off screen ' + JSON.stringify(off900) + ', notes ' + JSON.stringify(folded));
     await setViewport(1440, 800);
     await clickSelector('#guideBackBtn');
     await clickSelector('#guideNextBtn');
@@ -481,12 +491,8 @@ async function main() {
     await shot('02b-desktop-compare-800');
     await setViewport(1440, 900);
     await clickSelector('#guideNextBtn');
-    const inspectNotes = await evaluate(() => {
-      const strip = document.getElementById('warningStrip').getBoundingClientRect();
-      const panel = document.getElementById('evidencePanel').getBoundingClientRect();
-      return { open: document.querySelector('#warningStrip details').open, inView: strip.top >= panel.top - 1 && strip.bottom <= panel.bottom + 1 };
-    });
-    check('the inspect step opens the plan notes once, in view', inspectNotes.open === true && inspectNotes.inView, JSON.stringify(inspectNotes));
+    const inspectNotes = await planNotes();
+    check('the inspect step keeps the finished sample free of plan notes', inspectNotes.hidden === true && inspectNotes.strip === 0, JSON.stringify(inspectNotes));
     check('inspect step highlights the canopy card', await evaluate(() => document.getElementById('cardCanopy').getAttribute('aria-pressed') === 'true' && document.getElementById('cardCooling').getAttribute('aria-pressed') === 'false'));
     await clickSelector('#cardCooling');
     check('choosing another card moves the highlight', await evaluate(() => document.getElementById('cardCooling').getAttribute('aria-pressed') === 'true' && document.getElementById('cardCanopy').getAttribute('aria-pressed') === 'false' && document.getElementById('mapExplanation').textContent.includes('cooling')));
@@ -571,6 +577,25 @@ async function main() {
     const typedShape = typedTree.plantings.find((item) => item.id === 'demo-tree-large-1').shape;
     const typedField = await evaluate(() => document.getElementById('coordX').value);
     check('typing 62 m, 44 m, and 4 m then Apply stores exactly 62000, 44000, and 4000 mm', typedShape.cx === 62000 && typedShape.cy === 44000 && typedShape.r === 4000 && typedField === '62', JSON.stringify(typedShape) + ', field shows ' + typedField);
+
+    // The edited plan now overlaps one crown, so plan notes appear and must read with singular labels
+    const noteText = () => evaluate(() => document.getElementById('warningStrip').textContent);
+    const singularNotes = await waitFor(() => noteText(), (value) => value.includes('plan note'), 'the plan notes to appear');
+    check('one intentional overlap shows singular plan note labels', singularNotes.includes('1 plan note, 1 canopy overlap'), singularNotes.slice(0, 90));
+    const toggle1 = await planNotes();
+    await clickSelector('#warningStrip summary');
+    const toggle2 = await planNotes();
+    await clickSelector('#warningStrip summary');
+    const toggle3 = await planNotes();
+    check('the plan notes open from their summary line and fold again', toggle1.open !== toggle2.open && toggle2.open !== toggle3.open && toggle1.open === toggle3.open && toggle2.summary === (toggle2.open ? 'Hide the 1 note' : 'Show the 1 note') && toggle3.summary === (toggle3.open ? 'Hide the 1 note' : 'Show the 1 note'), [toggle1, toggle2, toggle3].map((t) => t.summary + ':' + t.open).join(' | '));
+    await setSelect('#objectSelect', 'planting:demo-tree-small-4');
+    await typeInto('#coordX', '62.5');
+    await typeInto('#coordY', '44');
+    await clickSelector('#applyCoordinatesBtn');
+    const pluralNotes = await waitFor(() => noteText(), (value) => value.includes('canopy overlaps'), 'plural plan note labels');
+    check('a second overlap pluralizes the plan note labels', pluralNotes.includes('4 plan notes') && pluralNotes.includes('3 canopy overlaps') && pluralNotes.includes('1 close trunk'), pluralNotes.slice(0, 110));
+    await key('z', 2);
+    await waitFor(() => noteText(), (value) => value.includes('1 plan note, 1 canopy overlap'), 'the singular labels to return after undo');
 
     // Units, theme, and a custom species
     await setSelect('#displayUnits', 'imperial');
@@ -679,7 +704,7 @@ async function main() {
     check('the autosaved plan is restored after a reload', Boolean(await waitFor(() => text('#coordinateHint'), (value) => value && value.includes('Restored'), 'the restore message')));
 
     // Offline reload through the service worker
-    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v6') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
+    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v7') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
     ignoreNetwork = true;
     await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sid);
     await cdp.send('Page.reload', {}, sid);

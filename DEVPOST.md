@@ -10,7 +10,7 @@ Urban planners, teachers, and community groups need to compare what happens when
 
 ## Schoolyard demo
 
-Leaf City v6 opens with all 17 proposed plantings in place on a first visit. The year 5 comparison above the map shows canopy growing from 129.5 to 1,689.9 m², impervious area falling from 1,550 to 1,250 m², and modeled storm runoff falling from 124.9 to 97.4 m³. Estimated surface cooling rises from 0.03 to 5.45 °C. The biodiversity score rises from 48.5 to 95.5, with 12 species in the proposed plan.
+Leaf City v7 opens with all 17 proposed plantings in place on a first visit. The year 5 comparison above the map shows canopy growing from 129.5 to 1,619 m², impervious area falling from 1,550 to 1,250 m², and modeled storm runoff falling from 124.9 to 101.9 m³. Estimated surface cooling rises from 0.40 to 6.78 °C. The biodiversity score rises from 48.5 to 95.5, with 12 species in the proposed plan.
 
 Choose **Show existing** to see the original schoolyard, then **Apply plan** to restore the proposal. Your unit preference carries over between views and on reload. Saved edits reopen on the next visit.
 
@@ -42,8 +42,8 @@ AI agents helped plan the project before the event and wrote application code, t
 
 ## Verified Test Counts
 
-- Unit and integration tests: `node --test tests/leaf_city.test.mjs` (132/132 passing)
-- Browser smoke test: `node tests/browser_smoke.mjs` (127/127 checks passing)
-- Total source size of the six core files including the unit tests: 494,453 bytes (5,547 bytes headroom under 500,000, 547 bytes below 495,000)
+- Unit and integration tests: `node --test tests/leaf_city.test.mjs` (133/133 passing)
+- Browser smoke test: `node tests/browser_smoke.mjs` (131/131 checks passing)
+- Total source size of the six core files including the unit tests: 494,065 bytes (5,935 bytes headroom under 500,000, 935 bytes below 495,000)
 - Zero external dependencies, zero network requests, zero em or en dashes in runtime sources
 - Works fully offline after first load via service worker cache

@@ -413,7 +413,6 @@
     canvas.height = Math.round(view.height * dpr);
     canvas.style.width = view.width + 'px';
     canvas.style.height = view.height + 'px';
-    // Only fit on initial load or when user has not manually zoomed or panned.
     if (!view.userAdjusted) fitView();
   }
 
@@ -1182,7 +1181,6 @@
     try {
       svg.setPointerCapture(event.pointerId);
     } catch (error) {
-      // Pointer capture is a convenience. Drawing works without it.
     }
     if (state.calibrating) {
       calibrationClick(point, world);
@@ -1272,7 +1270,6 @@
     try {
       $('mapSvg').releasePointerCapture(event.pointerId);
     } catch (error) {
-      // The capture may already be released.
     }
     if (drag.mode === 'draft') {
       finishDraft();
@@ -2404,7 +2401,6 @@
       try {
         localStorage.removeItem(STORAGE_PROJECT);
       } catch (error) {
-        // Storage unavailable. Empty project stays in memory.
       }
       afterProjectChange({});
       fitView();
@@ -2943,8 +2939,8 @@
       groups.get(warning.code).push(warning);
     });
     const codes = Array.from(groups.keys()).sort();
-    const summary = codes.map((code) => groups.get(code).length + ' ' + code.split('-').join(' ')).join(', ');
-    strip.append(el('strong', { text: warnings.length + ' plan note' + (warnings.length === 1 ? '' : 's') + ', ' + summary + '. These do not block the plan.' }));
+    const summary = codes.map((code) => groups.get(code).length + ' ' + E.noteLabel(code, groups.get(code).length)).join(', ');
+    strip.append(el('strong', { text: warnings.length + ' ' + E.noteLabel('plan-note', warnings.length) + ', ' + summary + '. These do not block the plan.' }));
     const notes = el('details', { class: 'table-details', open: state.notesOpen });
     const toggle = el('summary');
     const readToggle = () => (notes.open ? 'Hide the ' : 'Show the ') + warnings.length + (warnings.length === 1 ? ' note' : ' notes');
@@ -2953,7 +2949,6 @@
     notes.append(toggle);
     codes.forEach((code) => {
       const group = groups.get(code);
-      const label = code.split('-').join(' ');
       if (group.length === 1) {
         const item = el('div', { class: 'warning-group-single' });
         appendWarningItem(item, group[0]);
@@ -2961,7 +2956,7 @@
         return;
       }
       const groupDetails = el('details', { class: 'warning-group' });
-      const groupSummary = el('summary', { text: group.length + ' ' + label + ' warning' + (group.length === 1 ? '' : 's') });
+      const groupSummary = el('summary', { text: group.length + ' ' + E.noteLabel(code, group.length) + ' warnings' });
       const groupList = el('ul');
       group.forEach((warning) => {
         const item = el('li');
@@ -3245,7 +3240,6 @@
         'Export menu is open. Nothing sent anywhere; every file written on this device.',
       ],
       enter: () => {
-        // Give the dialog a visible return target before it takes focus.
         $('guideFinishBtn').focus();
         openExports();
       },
@@ -3421,7 +3415,6 @@
       try {
         localStorage.removeItem(STORAGE_PROJECT);
       } catch (storageError) {
-        // Nothing else can be done when storage is unavailable.
       }
       return false;
     }
@@ -3462,7 +3455,6 @@
     if (!('serviceWorker' in navigator) || !/^https?:$/.test(window.location.protocol)) return;
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {
-        // Offline caching is an enhancement. App runs from any static host.
       });
     });
   }

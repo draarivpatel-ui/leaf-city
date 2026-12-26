@@ -1513,7 +1513,8 @@ test('78. Stable JSON byte-identical under key reordering, CSV sorts, Markdown r
   assert.equal(/\d{4}-\d{2}-\d{2}T/.test(markdown), false);
   assert.equal(E.buildMarkdownReport(E.validateProject(demo), result), E.buildMarkdownReport(E.validateProject(demo), compute(demo)));
   assert.ok(markdown.includes('Published equation. ') && markdown.includes('Source-calibrated estimate. ') && markdown.includes('Planning assumption. '));
-  assert.ok(E.buildMarkdownReport(E.validateProject(demo), result).includes('hydrozone-mismatch'));
+  assert.equal(result.warnings.length, 0);
+  assert.ok(E.buildMarkdownReport(E.validateProject(demo), result).includes('The plan triggers no model warnings.'));
   assert.equal(E.buildMarkdownReport(E.validateProject(E.createDemoProject({ includeProposed: false })), compute(E.createDemoProject({ includeProposed: false }))).includes('The plan triggers no model warnings.'), true);
 });
 
@@ -1549,7 +1550,7 @@ test('79. Demo factory byte-stable, fictional, reproduces canonical anchors', ()
   assert.equal(baselineOnly.plantings.some((item) => item.phase === 'proposed'), false);
   assert.deepEqual(E.stableStringify(baselineOnly), E.stableStringify(E.validateProject(E.createDemoProject({ includeProposed: false }))));
   assert.deepEqual(canonical.plantings.find((item) => item.id === 'demo-shrub-mass').speciesMix.map((item) => item.speciesId), ['beautyberry', 'yaupon']);
-  assert.deepEqual(canonical.plantings.find((item) => item.id === 'demo-meadow').speciesMix.map((item) => item.speciesId), ['butterfly-milkweed', 'little-bluestem', 'purple-coneflower']);
+  assert.deepEqual(canonical.plantings.find((item) => item.id === 'demo-meadow').speciesMix.map((item) => item.speciesId), ['black-eyed-susan', 'butterfly-milkweed', 'purple-coneflower']);
   assert.equal(canonical.plantings.find((item) => item.id === 'demo-meadow').groundAction, 'depave-plant');
   assert.ok(canonical.plantings.filter((item) => item.kind === 'tree').every((item) => item.groundAction === 'none' && item.pitRadiusMm === 1000));
   assert.equal(canonical.settings.analysisYear, 5);
@@ -1571,65 +1572,44 @@ test('79. Demo factory byte-stable, fictional, reproduces canonical anchors', ()
   }
 
   const result = E.computeAll(canonical);
-  const check = (actual, expected, label) => close(actual, expected, 1e-9, label);
   const b = result.baseline;
   const p = result.proposed;
-  check(b.canopy.canopyAreaM2, 129.5, 'baseline canopy');
-  check(p.canopy.canopyAreaM2, 1689.875, 'proposed canopy');
-  check(b.canopy.canopyPct, 3.2375, 'baseline canopy percent');
-  check(p.canopy.canopyPct, 42.246875, 'proposed canopy percent');
-  check(b.canopy.lowVegetationAreaM2, 0, 'baseline low vegetation');
-  check(p.canopy.lowVegetationAreaM2, 416, 'proposed low vegetation');
-  check(p.canopy.lowVegetationPct, 10.4, 'proposed low vegetation percent');
-  check(b.geometry.imperviousAreaM2, 1550, 'baseline impervious');
-  check(p.geometry.imperviousAreaM2, 1250, 'proposed impervious');
-  check(b.geometry.imperviousPct, 38.75, 'baseline impervious percent');
-  check(p.geometry.imperviousPct, 31.25, 'proposed impervious percent');
-  check(b.stormwater.compositeCN, 80.2375, 'baseline CN');
-  check(p.stormwater.compositeCN, 75.606, 'proposed CN');
-  check(b.stormwater.compositeC, 0.443125, 'baseline C');
-  check(p.stormwater.compositeC, 0.3920875, 'proposed C');
-  check(b.stormwater.scsRunoffVolumeM3, 124.903702755707, 'baseline SCS runoff');
-  check(p.stormwater.scsRunoffVolumeM3, 97.752950150919, 'proposed SCS runoff');
-  check(b.stormwater.grossInterceptionM3, 0.075330946227, 'baseline gross interception');
-  check(p.stormwater.grossInterceptionM3, 1.480698715187, 'proposed gross interception');
-  check(b.stormwater.connectedInterceptionCreditM3, 0.001848444264, 'baseline connected credit');
-  check(p.stormwater.connectedInterceptionCreditM3, 0.315462178210, 'proposed connected credit');
-  check(b.stormwater.combinedRunoffVolumeM3, 124.901854311442, 'baseline combined runoff');
-  check(p.stormwater.combinedRunoffVolumeM3, 97.437487972709, 'proposed combined runoff');
-  check(b.stormwater.rationalPeakFlowM3s, 0.012309027778, 'baseline peak flow');
-  check(p.stormwater.rationalPeakFlowM3s, 0.010891319444, 'proposed peak flow');
-  check(b.evapotranspiration.litersDay, 14130.787035504622, 'baseline ET');
-  check(p.evapotranspiration.litersDay, 16722.758324691462, 'proposed ET');
-  check(b.evapotranspiration.latentEnergyKwhDay, 9616.785621385092, 'baseline latent');
-  check(p.evapotranspiration.latentEnergyKwhDay, 11380.766082081689, 'proposed latent');
-  check(b.microclimate.surfaceCoolingMeanC, 0.027258064516, 'baseline shade');
-  check(p.microclimate.surfaceCoolingMeanC, 5.450184722222, 'proposed shade');
-  check(b.microclimate.targetHardscapeAreaM2, 1550, 'baseline target');
-  check(p.microclimate.targetHardscapeAreaM2, 1250, 'proposed target');
-  check(b.microclimate.airTemperatureScreeningCentralC, 0.32375, 'baseline air');
-  check(p.microclimate.airTemperatureScreeningCentralC, 4.6228125, 'proposed air');
-  check(b.biodiversity.score, 48.50000000000001, 'baseline biodiversity');
-  check(p.biodiversity.score, 95.5, 'proposed biodiversity');
+  // Reference values at analysis year 5, two anchors per line: actual, then expected.
+  const anchors = [
+    [b.canopy.canopyAreaM2, 129.5], [p.canopy.canopyAreaM2, 1619],
+    [b.canopy.canopyPct, 3.2375], [p.canopy.canopyPct, 40.475],
+    [b.canopy.lowVegetationAreaM2, 0], [p.canopy.lowVegetationAreaM2, 448],
+    [p.canopy.lowVegetationPct, 11.2], [b.geometry.imperviousAreaM2, 1550],
+    [p.geometry.imperviousAreaM2, 1250], [b.geometry.imperviousPct, 38.75],
+    [p.geometry.imperviousPct, 31.25], [b.stormwater.compositeCN, 80.2375],
+    [p.stormwater.compositeCN, 76.42625], [b.stormwater.compositeC, 0.443125],
+    [p.stormwater.compositeC, 0.39296875], [b.stormwater.scsRunoffVolumeM3, 124.903702755707],
+    [p.stormwater.scsRunoffVolumeM3, 102.271982638501], [b.stormwater.grossInterceptionM3, 0.075330946227],
+    [p.stormwater.grossInterceptionM3, 1.272021128525], [b.stormwater.connectedInterceptionCreditM3, 0.022781708413],
+    [p.stormwater.connectedInterceptionCreditM3, 0.356087531810], [b.stormwater.combinedRunoffVolumeM3, 124.880921047294],
+    [p.stormwater.combinedRunoffVolumeM3, 101.915895106691], [b.stormwater.rationalPeakFlowM3s, 0.012309027778],
+    [p.stormwater.rationalPeakFlowM3s, 0.010915798611], [b.evapotranspiration.litersDay, 14331.959622332],
+    [p.evapotranspiration.litersDay, 17576.755252902], [b.evapotranspiration.latentEnergyKwhDay, 9753.694742976],
+    [p.evapotranspiration.latentEnergyKwhDay, 11961.958436003], [b.microclimate.surfaceCoolingMeanC, 0.402668010753],
+    [p.microclimate.surfaceCoolingMeanC, 6.783909027777], [b.microclimate.targetHardscapeAreaM2, 1550],
+    [p.microclimate.targetHardscapeAreaM2, 1250], [b.microclimate.airTemperatureScreeningCentralC, 0.32375],
+    [p.microclimate.airTemperatureScreeningCentralC, 4.56765625], [b.biodiversity.score, 48.50000000000001],
+    [p.biodiversity.score, 95.5], [b.biodiversity.shannon, 0.522077063913],
+    [p.biodiversity.shannon, 1.867414650450],
+  ];
+  for (const anchor of anchors) close(anchor[0], anchor[1]);
   assert.equal(b.biodiversity.richness, 2);
   assert.equal(p.biodiversity.richness, 12);
-  check(b.biodiversity.shannon, 0.522077063913, 'baseline shannon');
-  check(p.biodiversity.shannon, 1.928154936149, 'proposed shannon');
   const raster = E.rasterizeProject(canonical, 5);
-  check(raster.matureDesign.baseline.canopyUnionCellCount * 0.0625, 129.5, 'mature baseline union');
-  check(raster.matureDesign.proposed.canopyUnionCellCount * 0.0625, 1787.5, 'mature proposed union');
-  check(raster.matureDesign.proposed.canopyUnionCellCount * 0.0625 / 40, 44.6875, 'mature proposed percent');
-
-  assert.equal(warningsOf(result, 'shape-clipped').length, 5);
-  assert.deepEqual(warningsOf(result, 'shape-clipped').map((item) => item.objectId).sort(), ['demo-tree-large-1', 'demo-tree-large-2', 'demo-tree-large-3', 'demo-tree-large-4', 'demo-tree-large-5']);
-  assert.equal(warningsOf(result, 'canopy-overlap').length, 10);
-  assert.equal(warningsOf(result, 'hydrozone-mismatch').length, 1);
-  assert.equal(warningsOf(result, 'hydrozone-mismatch')[0].objectId, 'demo-meadow');
-  assert.equal(warningsOf(result, 'excessive-canopy-overlap').length, 0);
-  assert.equal(result.warnings.some((item) => item.code === 'close-trunks'), false);
-  const codes = result.warnings.map((item) => item.code + '|' + item.objectId + '|' + (item.details.otherId || ''));
-  assert.deepEqual(codes, codes.slice().sort());
-  for (const item of warningsOf(result, 'canopy-overlap')) assert.ok(item.objectId < item.details.otherId);
+  close(raster.matureDesign.baseline.canopyUnionCellCount * 0.0625, 129.5);
+  close(raster.matureDesign.proposed.canopyUnionCellCount * 0.0625, 1771.75);
+  close(raster.matureDesign.proposed.canopyUnionCellCount * 0.0625 / 40, 44.29375);
+  assert.equal(raster.matureDesign.proposed.canopyOverlapCellCount, 0);
+  assert.equal(result.warnings.length, 0, 'the finished sample plan triggers no plan notes');
+  // The validator still fires on an intentional hydrozone mismatch.
+  const mixed = siteProject();
+  mixed.plantings.push(bed('bed-1', [row('butterfly-milkweed', 0.5), row('little-bluestem', 0.5)], rect(1, 1, 4, 4)));
+  assert.equal(warningsOf(compute(mixed), 'hydrozone-mismatch').length, 1);
 });
 
 test('79b. Sanity: canopy raises shade, depaving lowers runoff, results deterministic', () => {
@@ -1690,7 +1670,7 @@ test('80. Runtime sources offline, no em/en dashes, service worker caches only s
   assert.equal(worker.includes('fetch(request'), true);
   assert.equal(/fetch\((?!request\b)/.test(worker), false, 'service worker fetch must reuse the request');
   assert.equal(/https?:\/\//.test(worker), false);
-  assert.match(worker, /'leaf-city-shell-v6'/);
+  assert.match(worker, /'leaf-city-shell-v7'/);
   assert.match(worker, /'leaf-city-shell-'/);
   assert.match(worker, /\.startsWith\(/);
   assert.match(worker, /'\.\/index\.html'/);
@@ -1957,8 +1937,8 @@ test('override editor offers engine-accepted keys, they reach results', () => {
     return compute(project).proposed;
   };
   // 450 m2 of roof drops from C 0.85 to 0.10, composite falls by 450 x 0.75 / 4000.
-  close(at('rationalCByCoverKey', 'roof', 'leaf-on').stormwater.compositeC, 0.3920875 - 0.084375);
-  close(at('rationalCByCoverKey', 'roof', 'leaf-on').stormwater.rationalPeakFlowM3s, E.rationalPeakFlowM3s(0.3920875 - 0.084375, 25, 0.4));
+  close(at('rationalCByCoverKey', 'roof', 'leaf-on').stormwater.compositeC, 0.39296875 - 0.084375);
+  close(at('rationalCByCoverKey', 'roof', 'leaf-on').stormwater.rationalPeakFlowM3s, E.rationalPeakFlowM3s(0.39296875 - 0.084375, 25, 0.4));
   assert.notEqual(at('materialAbsorptanceBySurfaceType', 'asphalt', 'leaf-on').microclimate.surfaceCoolingMeanC, at(null, null, 'leaf-on').microclimate.surfaceCoolingMeanC);
   assert.notEqual(at('groundEtCoefficientByCoverKey', 'turf-fair', 'leaf-on').evapotranspiration.litersDay, at(null, null, 'leaf-on').evapotranspiration.litersDay);
   assert.notEqual(at('seasonalFactorByHabit', 'deciduous', 'leaf-off').evapotranspiration.litersDay, at(null, null, 'leaf-off').evapotranspiration.litersDay);
@@ -2024,6 +2004,22 @@ test('85. Repeated warning types are grouped into collapsible details elements',
   assert.ok(app.includes("el('details', { class: 'warning-group' })"), 'repeated warnings must fold into details');
   assert.ok(app.includes('warning-group-single'), 'single warnings must render inline');
   assert.equal(app.includes('warnings.slice(0, 6)'), false, 'old slice-to-6 pattern must be removed');
+  assert.ok(app.includes('E.noteLabel('), 'plan note summaries must use the shared plural labels');
+});
+
+test('88. Plan note labels pluralize singular and plural counts', () => {
+  assert.equal(E.noteLabel('plan-note', 1), 'plan note');
+  assert.equal(E.noteLabel('plan-note', 2), 'plan notes');
+  assert.equal(E.noteLabel('shape-clipped', 1), 'shape clipped');
+  assert.equal(E.noteLabel('shape-clipped', 5), 'shapes clipped');
+  assert.equal(E.noteLabel('canopy-overlap', 1), 'canopy overlap');
+  assert.equal(E.noteLabel('canopy-overlap', 2), 'canopy overlaps');
+  assert.equal(E.noteLabel('hydrozone-mismatch', 1), 'hydrozone mismatch');
+  assert.equal(E.noteLabel('hydrozone-mismatch', 2), 'hydrozone mismatches');
+  assert.equal(E.noteLabel('close-trunks', 1), 'close trunk');
+  assert.equal(E.noteLabel('close-trunks', 2), 'close trunks');
+  assert.equal(E.noteLabel('roof-conversion', 3), 'roof conversions');
+  assert.equal(E.noteLabel('small-tree-pit', 2), 'small tree pits');
 });
 
 test('86. Window resize preserves user zoom and pan via the userAdjusted flag', () => {

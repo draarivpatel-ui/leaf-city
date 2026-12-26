@@ -12,7 +12,7 @@ It has no framework, no build step, no package, no font download, and no network
 
 - Double click `index.html`, or serve the folder with any static server, for example `python3 -m http.server`.
 - Offline reload, autosave, and the reference image loader need `http://localhost` or `https`. Opening the file directly still runs every calculation and export.
-- On the first visit, Leaf City v6 opens the fictional schoolyard with all 17 proposed plantings in place. The summary above the map compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
+- On the first visit, Leaf City v7 opens the fictional schoolyard with all 17 proposed plantings in place. The summary above the map compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
 - **Show me** starts the six-step guide at the original site. Choose **Next**, then **Apply plan** to reach Compare. The comparison updates with your edits, and the sample switch disappears to protect your work. The guide asks before replacing edits, and the next visit restores your saved project.
 
 ## What you can do
@@ -25,7 +25,7 @@ It has no framework, no build step, no package, no font download, and no network
 - Edit the climate, the storm, the soil group, the analysis year, and the model coefficients. The override editor offers the keys the engine accepts, and one action resets them all.
 - Highlight the cells behind each impact number, compare existing and proposed values, and read planting day beside the analysis year.
 - Export a metrics CSV, a plantings CSV, a Markdown report, a project JSON file, or a printable page.
-- Switch between automatic, light, and dark themes. Switching between metric and imperial units keeps the sample controls available. The canopy gain is +1,560.4 m² or +16,795.7 ft².
+- Switch between automatic, light, and dark themes. Switching between metric and imperial units keeps the sample controls available. The canopy gain is +1,489.5 m² or +16,032.8 ft².
 
 ## How the model works
 
@@ -68,13 +68,13 @@ The Methods section in the app states each source and what the model leaves out.
 
 ## Verify the build
 
-Run the unit and engine tests with Node (`132/132` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `494,453` bytes (`5,547` bytes below 500,000 and `547` bytes below 495,000).
+Run the unit and engine tests with Node (`133/133` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `494,065` bytes (`5,935` bytes below 500,000 and `935` bytes below 495,000).
 
 ```sh
 node --test tests/leaf_city.test.mjs
 ```
 
-Run the browser verification (`127/127` passing). It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, completes the guide with the keyboard alone, checks that the console stays clean, and deletes its temporary files. It checks the first view on desktop and phone, both directions of the sample switch, every analysis year, typed coordinates and site sizes, every override key, the card labels, hover and focus contrast in both themes, imperial canopy gains before and after a tree edit, mobile guide focus, and placement by keyboard alone against the engine, and it prints on US Letter. It also keeps the four key numbers on screen after `Apply plan` at 1440 by 800 and by 900, folds the plan notes behind their summary line, and places a refusal message below the map tools, where it can be dismissed.
+Run the browser verification (`131/131` passing). It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, completes the guide with the keyboard alone, checks that the console stays clean, and deletes its temporary files. It checks the first view on desktop and phone, both directions of the sample switch, every analysis year, typed coordinates and site sizes, every override key, the card labels, hover and focus contrast in both themes, imperial canopy gains before and after a tree edit, mobile guide focus, and placement by keyboard alone against the engine, and it prints on US Letter. It also keeps the four key numbers on screen after `Apply plan` at 1440 by 800 and by 900, checks that the finished sample shows zero plan notes and that intentional overlaps pluralize their labels, gives the map stage at least 575 px on first view at 1280 by 800, and places a refusal message below the map tools, where it can be dismissed.
 
 ```sh
 node tests/browser_smoke.mjs
@@ -84,13 +84,13 @@ The demo plan reproduces these reference values at analysis year 5, and the test
 
 | Measure | Existing | Proposed |
 | --- | --- | --- |
-| Canopy cover | 129.5 m² | 1689.875 m² |
+| Canopy cover | 129.5 m² | 1619 m² |
 | Impervious area | 1550 m² | 1250 m² |
-| Combined runoff for the design storm | 124.902 m³ | 97.437 m³ |
-| Mean surface cooling over pavement and roof | 0.03 °C | 5.45 °C |
+| Combined runoff for the design storm | 124.881 m³ | 101.916 m³ |
+| Mean surface cooling over pavement and roof | 0.40 °C | 6.78 °C |
 | Biodiversity index | 48.50 | 95.50 |
 | Species richness | 2 | 12 |
-| Plant water use per day | 14131 L | 16723 L |
+| Plant water use per day | 14332 L | 17577 L |
 
 ## Engine surface beyond the minimum
 

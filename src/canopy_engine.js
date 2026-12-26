@@ -1039,7 +1039,9 @@
   function demoState(project) {
     if (!project.site.boundary) return null;
     const includeProposed = project.plantings.some((item) => item.phase === 'proposed');
-    if (serializeProject(project) !== serializeProject(createDemoProject({ includeProposed }))) return null;
+    const demo = createDemoProject({ includeProposed });
+    demo.site.displayUnits = project.site.displayUnits;
+    if (serializeProject(project) !== serializeProject(demo)) return null;
     return includeProposed ? 'proposed' : 'existing';
   }
 

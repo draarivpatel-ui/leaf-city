@@ -1,4 +1,3 @@
-// Leaf City application. Wires page to engine, draws map, saves project, runs guide, handles theme, registers service worker. Science lives in the engine.
 (function () {
   'use strict';
 
@@ -142,7 +141,6 @@
     unit: () => (isImperial() ? 'mph' : 'm/s'),
   };
 
-  // Engine text plus digit grouping in whole part for readability.
   function num(value, increment) {
     const parts = String(E.formatNumber(value, increment)).split('.');
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -247,7 +245,6 @@
     if (held && next) next.focus();
   }
 
-  // Maps engine field path back to its control, when one exists.
   function controlForField(field) {
     const exact = FIELD_BINDINGS.find((binding) => binding.errorField === field);
     if (exact) return $(exact.id);
@@ -1081,7 +1078,6 @@
   }
 
   function setTool(tool, options) {
-    // A tree crown is always a circle, whatever tool was chosen.
     if ((tool === 'rect' || tool === 'polygon') && effectiveDrawTarget() === 'planting' && currentPlantingKind() === 'tree') {
       tool = 'circle';
       toast('Tree crown is a circle, so circle tool is selected.');
@@ -1352,7 +1348,6 @@
       }
       if (guide && state.draft === null && state.selection === null && !state.calibrating && state.measure === null) {
         closeGuide();
-        $('judgeDemoBtn').focus();
         return;
       }
       cancelAction();
@@ -2638,7 +2633,7 @@
       setHeaderOpen($('headerActions').getAttribute('data-open') !== 'true');
     });
     document.addEventListener('click', (event) => {
-      if (state.narrow && $('headerActions').getAttribute('data-open') === 'true' && !event.target.closest('#headerActions') && !event.target.closest('#headerMenuBtn')) setHeaderOpen(false);
+      if (state.narrow && $('headerActions').getAttribute('data-open') === 'true' && !event.target.closest('#headerActions, #headerMenuBtn, #guidePanel[hidden]')) setHeaderOpen(false);
     });
     window.addEventListener('resize', applyLayout);
     window.addEventListener('pagehide', saveNow);
@@ -2679,11 +2674,10 @@
     const base = result.baseline;
     const plan = result.proposed;
     const delta = result.delta;
-    const areaUnit = isImperial() ? 'ft²' : 'm²';
+    const gain = delta.canopyAreaBenefitM2;
     const year0 = result.budget.snapshots[0];
     const count = newPlantingCount();
     const change = (value, increment, unit) => (value === 0 ? 'no change yet' : signed(value, increment, unit));
-    // Each headline carries engine-assigned method tier and comparison direction.
     const tier = (method, reading) => result.meta.methods[method] + '. ' + reading;
     const shareChange = change(delta.canopyPctBenefitPoints, 0.1, 'percentage points');
     const scsReduction = delta.scsRunoffVolumeReductionM3;
@@ -2694,7 +2688,7 @@
       canopy: {
         label: 'Canopy cover, year ' + result.meta.analysisYear,
         note: tier('growth', 'Change, proposed minus baseline'),
-        value: delta.canopyAreaBenefitM2 === 0 ? 'no change yet' : signed(delta.canopyAreaBenefitM2, 0.1, areaUnit),
+        value: gain === 0 ? 'no change yet' : (gain > 0 ? '+' : '-') + fmtArea(Math.abs(gain)),
         detail: fmtArea(base.canopy.canopyAreaM2) + ' -> ' + fmtArea(plan.canopy.canopyAreaM2) + ', ' + fmtPercent(plan.canopy.canopyPct) + ' of the site (' + fmtPercent(base.canopy.canopyPct) + ' existing), ' + shareChange,
       },
       runoff: {
@@ -2993,7 +2987,6 @@
     }
   }
 
-  // Guide folds plan notes for compare, opens at Inspect.
   function setNotesOpen(open) {
     state.notesOpen = open;
     const notes = $('warningStrip').querySelector('details');
@@ -3251,7 +3244,11 @@
         'Plan exports as metrics table, plantings table, Markdown report, project file, or printable page.',
         'Export menu is open. Nothing sent anywhere; every file written on this device.',
       ],
-      enter: () => openExports(),
+      enter: () => {
+        // Give the dialog a visible return target before it takes focus.
+        $('guideFinishBtn').focus();
+        openExports();
+      },
     },
   ];
   let guideStep = 0;
@@ -3292,6 +3289,12 @@
     metric('Species', r => r.biodiversity.richness);
   }
 
+  function switchSample(includeProposed) {
+    const demo = E.createDemoProject({ includeProposed });
+    demo.site.displayUnits = state.project.site.displayUnits;
+    commitCandidate(demo);
+  }
+
   function loadSampleBaseline() {
     if (E.demoState(state.project) === 'existing') {
       fitView();
@@ -3299,7 +3302,7 @@
     }
     state.selection = null;
     state.measure = null;
-    commitCandidate(E.createDemoProject({ includeProposed: false }));
+    switchSample(false);
     fitView();
   }
 
@@ -3334,7 +3337,6 @@
     renderMap();
   }
 
-  // Focus follows guide, main action takes focus after each step.
   function focusGuideAction() {
     const target = ['applyPlanBtn', 'guideFinishBtn', 'guideNextBtn'].map((id) => $(id)).find((node) => !node.hidden);
     if (target) target.focus();
@@ -3343,6 +3345,7 @@
   function openGuide() {
     const start = () => {
       guide = true;
+      setHeaderOpen(false);
       renderSample();
       $('guidePanel').hidden = false;
       setGuideStep(0);
@@ -3360,6 +3363,8 @@
     guide = false;
     renderSample();
     $('guidePanel').hidden = true;
+    if (state.narrow) setHeaderOpen(true);
+    $('judgeDemoBtn').focus();
   }
 
   let refreshOverrides = () => {};
@@ -3425,7 +3430,7 @@
   function wireHeader() {
     $('sampleToggle').addEventListener('click', () => {
       const sample = E.demoState(state.project);
-      if (sample) commitCandidate(E.createDemoProject({ includeProposed: sample === 'existing' }));
+      if (sample) switchSample(sample === 'existing');
     });
     $('judgeDemoBtn').addEventListener('click', openGuide);
     $('compareBtn').addEventListener('click', () => setCompare(!state.compare));
@@ -3446,13 +3451,11 @@
       setCompare(false);
       state.highlightedMetric = null;
       closeGuide();
-      $('judgeDemoBtn').focus();
       renderImpactCards();
       renderMap();
     });
     $('applyPlanBtn').addEventListener('click', () => { if (applyProposedPlan()) focusGuideAction(); });
-    $('guideCloseBtn').addEventListener('click', () => { closeGuide(); $('judgeDemoBtn').focus(); });
-    $('exportMenu').addEventListener('close', () => { if (guide) focusGuideAction(); });
+    $('guideCloseBtn').addEventListener('click', closeGuide);
   }
 
   function registerServiceWorker() {

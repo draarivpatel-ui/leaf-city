@@ -1712,10 +1712,9 @@ test('80. Runtime sources offline, no em/en dashes, service worker caches only s
   // Service worker caches exactly these files.
   const shellFiles = ['index.html', 'styles.css', 'sw.js', 'src/app.js', 'src/canopy_engine.js'];
   assert.equal(shellFiles.every((name) => existsSync(new URL(name, root))), true, 'every shell file exists');
-  // Size rule: total source below 500 KB over listed build files. README and browser script excluded.
-  const buildFiles = ['index.html', 'styles.css', 'sw.js', 'src/app.js', 'src/canopy_engine.js', 'tests/leaf_city.test.mjs'];
+  const buildFiles = [...shellFiles, 'tests/leaf_city.test.mjs'];
   const source = buildFiles.reduce((sum, name) => sum + statSync(new URL(name, root)).size, 0);
-  assert.ok(source < 495000, 'total source size ' + source + ' is not below 495 KB');
+  assert.ok(source <= 494600, 'source exceeds 494600 bytes: ' + source);
 });
 
 test('roof conversion, footprint change, planting surface conflict warnings explicit', () => {
@@ -1974,7 +1973,7 @@ test('bloom calendar ink and the core text pairs hold 4.5 to 1 in both themes', 
   themes.forEach((tokens, index) => {
     const theme = (index === 0 ? 'light' : 'dark') + ' theme ';
     assert.ok(ratio(tokens['bloom-ink'], tokens.meadow) >= 4.5, theme + 'bloom ink on meadow ' + ratio(tokens['bloom-ink'], tokens.meadow).toFixed(2));
-    for (const [ink, fill] of [['text', 'surface'], ['text', 'surface-2'], ['muted', 'surface'], ['muted', 'surface-2'], ['accent', 'surface'], ['danger', 'danger-bg']]) {
+    for (const [ink, fill] of [['text', 'surface'], ['text', 'surface-2'], ['muted', 'surface'], ['muted', 'surface-2'], ['accent', 'surface'], ['danger', 'danger-bg'], ['on-accent', 'accent-strong']]) {
       assert.ok(ratio(tokens[ink], tokens[fill]) >= 4.5, theme + ink + ' on ' + fill + ' ' + ratio(tokens[ink], tokens[fill]).toFixed(2));
     }
   });
@@ -2009,7 +2008,7 @@ test('83. Pollinator non-diluting: large low-value crown never dilutes high-valu
 
 test('84. Result cards show change as headline, baseline -> proposed, runoff', () => {
   const app = pageSource('src/app.js');
-  assert.ok(app.includes('signed(delta.canopyAreaBenefitM2'), 'canopy value must show the change');
+  assert.ok(app.includes('fmtArea(Math.abs(gain))'), 'canopy value must show the change');
   assert.ok(app.includes("fmtArea(base.canopy.canopyAreaM2) + ' -> ' + fmtArea(plan.canopy.canopyAreaM2)"), 'canopy detail must show baseline -> proposed');
   assert.ok(app.includes('reductionText(delta.combinedRunoffVolumeReductionM3'), 'runoff value must show the reduction');
   assert.ok(app.includes("fmtRunoff(base.stormwater.combinedRunoffVolumeM3) + ' -> ' + fmtRunoff(plan.stormwater.combinedRunoffVolumeM3)"), 'runoff detail must show baseline -> proposed');
@@ -2055,6 +2054,8 @@ test('First visit uses the complete sample and a standalone title', () => {
 test('Sample switching recognizes both saved states and excludes edits', () => {
   for (const includeProposed of [false, true]) {
     const project = E.parseProject(E.serializeProject(E.createDemoProject({ includeProposed })));
+    assert.equal(E.demoState(project), includeProposed ? 'proposed' : 'existing');
+    project.site.displayUnits = 'imperial';
     assert.equal(E.demoState(project), includeProposed ? 'proposed' : 'existing');
     project.settings.analysisYear = 10;
     assert.equal(E.demoState(project), null);

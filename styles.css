@@ -230,7 +230,10 @@ a {
   color: var(--on-accent);
 }
 
+.btn-primary:hover:not(:disabled),
+.btn-primary:focus-visible:not(:disabled),
 .btn-primary:active:not(:disabled) {
+  color: var(--on-accent);
   background: var(--accent-strong);
   border-color: var(--accent-strong);
 }

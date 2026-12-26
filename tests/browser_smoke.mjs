@@ -334,7 +334,11 @@ async function main() {
       }
       const cell = document.querySelector('#bloomCalendar td.bloom-on');
       const cellStyle = cell ? getComputedStyle(cell) : null;
-      return { low, bloom: cell ? ratio(rgba(cellStyle.color), rgba(cellStyle.backgroundColor)) : 0, bloomInk: cell ? cellStyle.color + ' on ' + cellStyle.backgroundColor : 'no bloom cell' };
+      const primary = ['#judgeDemoBtn:focus-visible', '#sampleToggle:hover'].map(selector => {
+        const node = document.querySelector(selector);
+        return node ? ratio(rgba(getComputedStyle(node).color), background(node)) : 0;
+      });
+      return { low, primary, bloom: cell ? ratio(rgba(cellStyle.color), rgba(cellStyle.backgroundColor)) : 0, bloomInk: cell ? cellStyle.color + ' on ' + cellStyle.backgroundColor : 'no bloom cell' };
     });
 
     // Load
@@ -376,6 +380,61 @@ async function main() {
     check('Apply plan restores the full landing comparison in one click', await proposedCount() === 17 &&
       (await stats()).join('|') === expected.join('|') && await text('#cardCanopyValue') === canopy);
     await setViewport(1440, 900);
+
+    for (const theme of ['light', 'dark']) {
+      await clickSelector('#themeBtn');
+      const box = await rect('#sampleToggle');
+      await mouse('mouseMoved', box.x + box.w / 2, box.y + box.h / 2, { button: 'none', buttons: 0 });
+      await evaluate(() => document.querySelector('.skip-link').focus());
+      await key('Tab');
+      const { primary } = await contrastReport();
+      check('primary button focus and hover contrast in ' + theme, await text('#themeState') === (theme === 'light' ? 'Light' : 'Dark') &&
+        primary.every(ratio => ratio >= 4.5), primary.map(ratio => ratio.toFixed(2) + ':1').join(', '));
+    }
+    await clickSelector('#themeBtn');
+
+    const intact = () => evaluate(() => document.getElementById('sampleToggle').getClientRects().length > 0 &&
+      document.getElementById('sampleTitle').textContent.startsWith('Schoolyard') && document.getElementById('displayUnits').value === 'imperial');
+    await setSelect('#displayUnits', 'imperial');
+    const imperialGain = await text('#cardCanopyValue');
+    check('the imperial sample headline converts the unrounded canopy gain', imperialGain === '+16,795.7 ft²' && await intact(), imperialGain);
+    await waitFor(savedProject, p => p?.site.displayUnits === 'imperial', 'imperial units to save');
+    await cdp.send('Page.reload', {}, sid);
+    await loaded();
+    await waitFor(() => text('#coordinateHint'), value => value?.includes('Restored'), 'the imperial sample to reload');
+    check('reloading the imperial sample keeps Show existing', await intact() && await text('#sampleToggle') === 'Show existing' &&
+      await text('#cardCanopyValue') === imperialGain);
+    await clickSelector('#sampleToggle');
+    check('the original site retains imperial units', await text('#sampleToggle') === 'Apply plan' && (await stats())[0] === '1,393.9 ft²');
+    await clickSelector('#sampleToggle');
+    check('reapplying the plan preserves the unit preference', await intact() && await text('#cardCanopyValue') === imperialGain);
+
+    await setViewport(390, 844);
+    await clickSelector('#headerMenuBtn');
+    await clickSelector('#judgeDemoBtn');
+    check('the imperial sample opens the guide without a replacement prompt', await activeId() === 'guideNextBtn' &&
+      await evaluate(() => !document.getElementById('confirmDialog').open && document.getElementById('displayUnits').value === 'imperial'));
+    for (let step = 1; step < 6; step++) await key('Enter');
+    check('mobile step 6 opens Export with focus inside', await text('#guideStepLabel') === 'Step 6 of 6' &&
+      await evaluate(() => document.getElementById('exportMenu').contains(document.activeElement)));
+    await key('Escape');
+    check('Escape from Export returns to Finish on mobile', await activeId() === 'guideFinishBtn', await focusNote());
+    await key('Enter');
+    const backToTrigger = () => evaluate(() => document.getElementById('guidePanel').hidden &&
+      document.activeElement.id === 'judgeDemoBtn' && document.activeElement.getClientRects().length > 0);
+    check('Finish restores focus to the visible mobile Show me button', await backToTrigger(), await focusNote());
+    await clickSelector('#judgeDemoBtn');
+    await clickSelector('#guideCloseBtn');
+    check('Close guide restores mobile trigger focus', await backToTrigger(), await focusNote());
+    await clickSelector('#judgeDemoBtn');
+    await key('Escape');
+    check('Escape restores mobile trigger focus', await backToTrigger(), await focusNote());
+    await setViewport(1440, 900);
+    await evaluate(() => window.scrollTo(0, 0));
+    await clickSelector('#sampleToggle');
+    await setSelect('#displayUnits', 'metric');
+    check('switching back to metric retains the complete sample', await text('#cardCanopyValue') === canopy &&
+      await visibleSample() && await text('#sampleToggle') === 'Show existing');
 
     // Guided demo, which must reach the comparison within four clicks
     await clickSelector('#judgeDemoBtn');
@@ -517,7 +576,11 @@ async function main() {
     await setSelect('#displayUnits', 'imperial');
     check('imperial units reach the cards and the unit notes', (await waitFor(() => text('#cardCanopyValue'), (value) => value.includes('ft²'), 'imperial canopy')).includes('ft²') && (await evaluate(() => Array.from(document.querySelectorAll('.unit-note')).some((node) => node.textContent === 'ft'))));
     const imperial = await stats();
-    const cooling = E.computeAll(typedTree).proposed.microclimate.surfaceCoolingMeanC;
+    const edited = E.computeAll(typedTree);
+    const editedGain = '+' + grouped(E.UNITS.m2ToSquareFeet(edited.delta.canopyAreaBenefitM2), 0.1) + ' ft²';
+    check('the imperial headline exactly matches the edited tree radius', editedGain !== imperialGain &&
+      await text('#cardCanopyValue') === editedGain, await text('#cardCanopyValue') + ' expected ' + editedGain);
+    const cooling = edited.proposed.microclimate.surfaceCoolingMeanC;
     check('the comparison follows edited units and converts cooling as a temperature difference',
       imperial[0].endsWith(' ft²') && imperial[2].endsWith(' ft³') && imperial[3].endsWith(' → ' + grouped(cooling * 1.8, 0.01) + ' °F') &&
       (await text('#cardCoolingValue')) === grouped(cooling * 1.8, 0.01) + ' °F cooler', imperial.join(', '));

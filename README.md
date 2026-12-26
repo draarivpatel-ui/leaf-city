@@ -8,7 +8,7 @@ It has no framework, no build step, no package, no font download, and no network
 
 - Double click `index.html`, or serve the folder with any static server, for example `python3 -m http.server`.
 - Offline reload, autosave, and the reference image loader need `http://localhost` or `https`. Opening the file directly still runs every calculation and export.
-- On the first visit Leaf City loads a fictional sample schoolyard. Choose **Judge demo** for a six step guide, which reaches the before and after comparison in three clicks.
+- On the first visit Leaf City loads a fictional sample schoolyard. Choose **Show me** for a six step guide, which reaches the before and after comparison in three clicks.
 
 ## What you can do
 

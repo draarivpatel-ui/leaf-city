@@ -6,7 +6,7 @@ Urban planners, teachers, and community groups need to compare what happens when
 
 ## 3-Click Demo Walkthrough
 
-1. Click **Judge demo** in the header. A six-step guided tour opens on the fictional schoolyard plan.
+1. Click **Show me** in the header. A six-step guided tour opens on the fictional schoolyard plan.
 2. Click **Next** to reach step 2, then click **Apply plan** to add 17 proposed plantings (trees, shrub masses, and pollinator beds) to the baseline site.
 3. The guide lands on **Step 3 of 6** (Compare), where the impact cards update to show baseline vs proposed values for canopy cover, surface cooling, combined runoff, biodiversity, peak flow, and irrigation deficit. The comparison chart draws paired bars for every measure.
 

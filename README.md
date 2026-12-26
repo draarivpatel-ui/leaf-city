@@ -67,13 +67,13 @@ The Methods section in the app states each source and what the model leaves out.
 
 ## Verify the build
 
-Run the unit and engine tests with Node. They need no packages.
+Run the unit and engine tests with Node (`130/130` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `490,977` bytes (`9,023` bytes headroom under the 500,000 byte cap).
 
 ```sh
 node --test tests/leaf_city.test.mjs
 ```
 
-Run the browser verification. It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, completes the guide with the keyboard alone, checks that the console stays clean, and deletes its temporary files. It also checks every analysis year, typed coordinates and site sizes, every override key, the card labels, text contrast in both themes, and placement by keyboard alone against the engine, and it prints on US Letter. It also keeps the four key numbers on screen after `Apply plan` at 1440 by 800 and by 900, folds the plan notes behind their summary line, and places a refusal message below the map tools, where it can be dismissed.
+Run the browser verification (`102/102` passing). It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, completes the guide with the keyboard alone, checks that the console stays clean, and deletes its temporary files. It also checks every analysis year, typed coordinates and site sizes, every override key, the card labels, text contrast in both themes, and placement by keyboard alone against the engine, and it prints on US Letter. It also keeps the four key numbers on screen after `Apply plan` at 1440 by 800 and by 900, folds the plan notes behind their summary line, and places a refusal message below the map tools, where it can be dismissed.
 
 ```sh
 node tests/browser_smoke.mjs

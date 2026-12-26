@@ -1670,7 +1670,7 @@ test('80. Runtime sources offline, no em/en dashes, service worker caches only s
   assert.equal(worker.includes('fetch(request'), true);
   assert.equal(/fetch\((?!request\b)/.test(worker), false, 'service worker fetch must reuse the request');
   assert.equal(/https?:\/\//.test(worker), false);
-  assert.match(worker, /'leaf-city-shell-v9'/);
+  assert.match(worker, /'leaf-city-shell-v10'/);
   assert.match(worker, /'leaf-city-shell-'/);
   assert.match(worker, /\.startsWith\(/);
   assert.match(worker, /'\.\/index\.html'/);
@@ -1874,6 +1874,18 @@ test('Methods panel biodiversity weights match the engine and exclude Shannon ev
   const html = pageSource('index.html');
   assert.ok(html.includes('Richness 0.30') && html.includes('native share 0.20') && html.includes('bloom 0.15') && html.includes('layers 0.20') && html.includes('pollinator 0.15'), 'Methods panel must document the exact 5 weights from canopy_engine.js');
   assert.ok(html.includes('Shannon evenness is reported separately'), 'Methods panel must state Shannon evenness is excluded from the composite score');
+});
+
+test('Markdown report biodiversity text lists five components and keeps Shannon evenness out of the score', () => {
+  const report = E.buildMarkdownReport(E.createDemoProject());
+  assert.ok(report.includes('A composite of richness, native share, bloom continuity, represented layers, and pollinator value.'));
+  assert.ok(report.includes('Shannon evenness is reported separately and stays out of the score.'));
+  assert.equal(report.includes('richness, Shannon evenness'), false);
+});
+
+test('rail tabs carry the btn class so the selected state rule matches', () => {
+  const html = pageSource('index.html');
+  for (const id of ['tabSite', 'tabSurfaces', 'tabPlants', 'tabClimate', 'tabSettings']) assert.ok(html.includes('class="btn rail-tab" id="' + id + '"'), id);
 });
 
 test('page stores typed lengths as whole mm rounded once, half from zero', () => {

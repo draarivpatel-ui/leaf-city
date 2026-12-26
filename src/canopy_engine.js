@@ -3216,7 +3216,7 @@
     ['Peak flow', PUBLISHED, 'Rational Method in the FHWA form where Q equals C times i times A divided by 360. The user supplies intensity for the time of concentration.'],
     ['Canopy interception', CALIBRATED, 'i-Tree inspired event interception with leaf area index, an extinction coefficient of 0.7 for trees and 0.3 for shrubs, and 0.2 mm leaf storage. Only interception over connected impervious cover is credited against runoff.'],
     ['Growth and leaf area', PLANNING, 'Proposed crowns grow along a bounded exponential curve to mature size. Deciduous open-grown trees inside the published bounds use the Nowak 1996 leaf area regression with its bias correction, and other plants use default leaf area index.'],
-    ['Biodiversity index', PLANNING, 'A composite of richness, Shannon evenness, native share, bloom continuity, represented layers, and pollinator value. It is a planning index, not an ecological survey.'],
+    ['Biodiversity index', PLANNING, 'A composite of richness, native share, bloom continuity, represented layers, and pollinator value. Shannon evenness is reported separately and stays out of the score.'],
     ['Water and maintenance budget', PLANNING, 'A design-day climate held constant across the growing season, effective rainfall as a lumped fraction, establishment multipliers, and expected loss fractions. All cost units are generic and editable.'],
     ['Geometry', PLANNING, 'Shapes are stored in whole millimeters and sampled on a 0.25 m grid of cell centers. Areas are cell counts times 0.0625 m², so features smaller than one cell cannot be represented and curved or diagonal edges are approximated.'],
   ]);

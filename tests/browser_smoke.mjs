@@ -705,7 +705,7 @@ async function main() {
     check('the autosaved plan is restored after a reload', Boolean(await waitFor(() => text('#coordinateHint'), (value) => value && value.includes('Restored'), 'the restore message')));
 
     // Offline reload through the service worker
-    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v9') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
+    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v10') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
     ignoreNetwork = true;
     await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sid);
     await cdp.send('Page.reload', {}, sid);
@@ -741,6 +741,65 @@ async function main() {
     check('tools collapse into a bottom sheet', await evaluate(() => document.getElementById('leftRail').getAttribute('data-collapsed') === 'true'));
     await clickSelector('#sheetToggleBtn');
     await shot('05-phone');
+    // Mobile rail tabs at 390 by 844: the btn class must give a distinct selected state with safe contrast,
+    // both at rest and under the sticky hover a touch tap leaves behind
+    await setViewport(390, 844);
+    await clickSelector('#tabSite');
+    const priorTheme = await evaluate(() => document.documentElement.getAttribute('data-theme'));
+    const railState = () => evaluate(() => {
+      const luminance = (rgb) => rgb.slice(0, 3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const ratio = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+      const rgb = (value) => (value.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+      const behind = (el) => {
+        for (let node = el.parentElement; node; node = node.parentElement) {
+          const bg = getComputedStyle(node).backgroundColor;
+          if (bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)') return rgb(bg);
+        }
+        return [255, 255, 255];
+      };
+      const tabs = Array.from(document.querySelectorAll('.rail-tab')).map((tab) => {
+        const style = getComputedStyle(tab);
+        return { id: tab.id, btn: tab.classList.contains('btn'), selected: tab.getAttribute('aria-selected') === 'true',
+          height: tab.getBoundingClientRect().height, fill: style.backgroundColor,
+          text: ratio(rgb(style.color), rgb(style.backgroundColor)), border: ratio(rgb(style.borderTopColor), behind(tab)) };
+      });
+      const small = [];
+      for (const el of document.querySelectorAll('button, [role="tab"], select, a[href], summary, input:not([type="range"]), .choice')) {
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        let box = el.getBoundingClientRect();
+        if (el.matches('input[type="checkbox"], input[type="radio"]')) {
+          const label = el.closest('label');
+          if (label) box = label.getBoundingClientRect();
+        }
+        if (!box.width && !box.height) continue;
+        if (box.height < 44) small.push((el.id || el.tagName) + ':' + Math.round(box.height));
+      }
+      return { tabs, small, overflow: document.documentElement.scrollWidth - window.innerWidth };
+    });
+    for (const theme of ['light', 'dark']) {
+      await evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      await mouse('mouseMoved', 195, 28, { button: 'none', buttons: 0 });
+      const rest = await railState();
+      const tabBox = await rect('#tabSite');
+      await mouse('mouseMoved', tabBox.x + tabBox.w / 2, tabBox.y + tabBox.h / 2, { button: 'none', buttons: 0 });
+      const hover = await railState();
+      const active = rest.tabs.find((tab) => tab.selected);
+      const others = rest.tabs.filter((tab) => !tab.selected);
+      const hovered = hover.tabs.find((tab) => tab.selected);
+      check('mobile rail tabs carry btn, stand 44 px, and show a distinct selected fill in ' + theme,
+        rest.tabs.length === 5 && rest.tabs.every((tab) => tab.btn && tab.height >= 44) && Boolean(active) && others.every((tab) => tab.fill !== active.fill),
+        rest.tabs.map((tab) => tab.id + ':' + Math.round(tab.height) + (tab.selected ? '*' : '')).join(' '));
+      check('mobile rail tab text contrast 4.5:1 and border contrast 3:1 in ' + theme,
+        Boolean(active) && rest.tabs.every((tab) => tab.text >= 4.5 && tab.border >= 3),
+        rest.tabs.map((tab) => tab.id + ' text ' + tab.text.toFixed(2) + ' border ' + tab.border.toFixed(2)).join(' '));
+      check('the selected mobile rail tab keeps 4.5:1 text and 3:1 border under the sticky touch hover in ' + theme,
+        Boolean(hovered) && hovered.text >= 4.5 && hovered.border >= 3 && hover.tabs.filter((tab) => !tab.selected).every((tab) => tab.fill !== hovered.fill),
+        'selected text ' + (hovered ? hovered.text.toFixed(2) : 'none') + ' border ' + (hovered ? hovered.border.toFixed(2) : 'none') + ' fill ' + (hovered ? hovered.fill : 'none'));
+      check('no sub-44px targets and no horizontal overflow at 390 by 844 in ' + theme,
+        rest.small.length === 0 && rest.overflow <= 0, rest.small.join(',') + ' overflow ' + rest.overflow);
+    }
+    await evaluate((t) => { if (t === null) document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t); }, priorTheme);
     await setViewport(1440, 900);
 
     // A new project: typed site sizes, honest wording when runoff rises, every override key, keyboard-only creation

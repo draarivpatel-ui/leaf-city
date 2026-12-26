@@ -826,7 +826,7 @@ test('24. Every embedded species respects the documented input guards', () => {
     assert.ok(species.shadeInterception >= 0 && species.shadeInterception <= 1);
     assert.ok(species.kcMid >= 0.01 && species.kcMid <= 1.5);
     assert.ok(species.pollinatorValue >= 0 && species.pollinatorValue <= 1);
-    assert.equal(species.commonName, species.id.replace(/-/g, ' '));
+    assert.equal(species.commonName, species.id.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()));
     assert.equal(species.installationCostPerUnit, 0);
     assert.equal(species.maturityYears, null);
     assert.ok(species.nativeTags.length > 0);
@@ -1512,7 +1512,7 @@ test('78. Stable JSON is byte-identical under key reordering, plantings CSV sort
   assert.equal(meadow[0][7], 'm2');
   assert.equal(meadow[0][8], 'true');
   const milkweed = body.find((fields) => fields[3] === 'butterfly-milkweed');
-  assert.equal(milkweed[4], 'butterfly milkweed');
+  assert.equal(milkweed[4], 'Butterfly milkweed');
   assert.equal(milkweed[9], '5;6;7;8');
   assert.equal(milkweed[10], 'medium');
   close(Number(milkweed[11]), 75 * 0.1);
@@ -1726,7 +1726,7 @@ test('80. Runtime sources stay offline and free of em and en dashes, and the ser
   assert.equal(worker.includes('fetch(request'), true);
   assert.equal(/fetch\((?!request\b)/.test(worker), false, 'service worker fetch must reuse the request');
   assert.equal(/https?:\/\//.test(worker), false);
-  assert.match(worker, /'leaf-city-shell-v2'/);
+  assert.match(worker, /'leaf-city-shell-v3'/);
   assert.match(worker, /'leaf-city-shell-'/);
   assert.match(worker, /\.startsWith\(/);
   assert.match(worker, /'\.\/index\.html'/);
@@ -1935,6 +1935,12 @@ function declared(source, name) {
   assert.ok(match, name + ' was not found as one literal in the page source');
   return match[1];
 }
+
+test('Methods panel biodiversity weights match the engine and exclude Shannon evenness', () => {
+  const html = pageSource('index.html');
+  assert.ok(html.includes('Richness 0.30') && html.includes('native share 0.20') && html.includes('bloom 0.15') && html.includes('layers 0.20') && html.includes('pollinator 0.15'), 'Methods panel must document the exact 5 weights from canopy_engine.js');
+  assert.ok(html.includes('Shannon evenness is reported separately'), 'Methods panel must state Shannon evenness is excluded from the composite score');
+});
 
 test('the page stores typed lengths as whole millimeters rounded once, half away from zero', () => {
   const table = declared(pageSource('src/app.js'), 'LENGTH');

@@ -212,9 +212,9 @@
   const CLIMATE_DEFAULT_ID = 'hot-humid';
   const STORM_DEFAULT_ID = 'design-storm';
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Generic helpers
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   function deepFreeze(value) {
     if (value === null || typeof value !== 'object') return value;
@@ -280,9 +280,9 @@
     return proto === Object.prototype || proto === null;
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Unit contract
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   const units = deepFreeze({
     mmPerFoot: 304.8,
@@ -308,9 +308,9 @@
     m2ToSquareFeet(m2) { return m2 / 0.09290304; },
   });
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Species library
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   const SPECIES_ROWS = [
     { id: 'live-oak', scientificName: 'Quercus virginiana', layer: 'canopy-tree', habit: 'evergreen', matureCrownDiameterM: 18, crownHeightM: 9, defaultLAI: 4.6, shadeInterception: 0.85, kcMid: 0.72, bloomMonths: [3, 4], pollinatorValue: 0.25, nativeTags: ['na-southeast', 'na-south-central'] },
@@ -331,7 +331,7 @@
   function buildSpeciesRecord(row) {
     return {
       id: row.id,
-      commonName: row.id.replace(/-/g, ' '),
+      commonName: row.id.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()),
       scientificName: row.scientificName,
       layer: row.layer,
       habit: row.habit,
@@ -354,9 +354,9 @@
   const SPECIES = deepFreeze(SPECIES_ROWS.map(buildSpeciesRecord));
   const SPECIES_BY_ID = deepFreeze(Object.fromEntries(SPECIES.map((record) => [record.id, record])));
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Deterministic serialization
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   function assertStableValue(value, ancestors) {
     const type = typeof value;
@@ -394,9 +394,9 @@
     return JSON.stringify(sortStableKeys(value), null, 2);
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Pure science helpers
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   function saturatedVaporPressureKpa(tempC) {
     return 0.6108 * Math.exp((17.27 * tempC) / (tempC + 237.3));
@@ -611,6 +611,7 @@
       numerator += entries[i].value * entries[i].weight;
       weight += entries[i].weight;
     }
+    if (!weight) throw new RangeError('weightedMean needs a positive total weight');
     return numerator / weight;
   }
 
@@ -780,10 +781,10 @@
     return { years, tenYearCostUnits };
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Lattice geometry. Cell centers sit at (250i + 125, 250j + 125) millimeters, so every
   // inclusion test is an exact integer comparison.
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   function firstCenterAtOrAfter(mm) {
     return Math.ceil((mm - 125) / CELL_MM);
@@ -971,9 +972,9 @@
     return { nx, ny, mask, boundaryCellIndices: indices };
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Deterministic ids
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   function escapeRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -998,9 +999,9 @@
     }
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Factory state and the fictional demo site
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   function createDefaultSettings() {
     return {
@@ -1178,9 +1179,9 @@
     return project;
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Validation
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   const TOP_LEVEL_KEYS = ['version', 'projectName', 'site', 'surfaces', 'plantings', 'customSpecies', 'climate', 'storm', 'settings', 'referenceImage'];
   const SITE_KEYS = ['boundary', 'defaultGround', 'soilGroup', 'regionTag', 'displayUnits'];
@@ -1830,7 +1831,7 @@
   }
 
   function speciesLibrary(project) {
-    const library = Object.create(SPECIES_BY_ID);
+    const library = Object.assign(Object.create(null), SPECIES_BY_ID);
     for (let i = 0; i < project.customSpecies.length; i += 1) {
       library[project.customSpecies[i].id] = project.customSpecies[i];
     }
@@ -2096,9 +2097,9 @@
     return stableStringify(validateProject(project)) + '\n';
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Scenario raster
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   function conversionFor(planting) {
     if (planting.phase === 'baseline' || planting.groundAction === 'none') return null;
@@ -2335,9 +2336,9 @@
     };
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Model sections
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   function groundEtCoefficient(coverKey, season, overrides) {
     const map = overrides ? overrides.groundEtCoefficientByCoverKey : undefined;
@@ -2665,9 +2666,9 @@
     };
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Maintenance and multi-year water budget
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   function allocateDominant(cellsList, kcList, rankList, cellCount) {
     const bestKc = new Float64Array(cellCount).fill(-1);
@@ -2794,7 +2795,7 @@
     }));
     const snapshots = {};
     for (let y = 0; y < BUDGET_SNAPSHOT_YEARS.length; y += 1) {
-      snapshots[String(BUDGET_SNAPSHOT_YEARS[y])] = annualSeries[BUDGET_SNAPSHOT_YEARS[y]];
+      snapshots[String(BUDGET_SNAPSHOT_YEARS[y])] = annualSeries[BUDGET_YEARS.indexOf(BUDGET_SNAPSHOT_YEARS[y])];
     }
     let tenYearIrrigationL = 0;
     let tenYearMaintenanceHours = 0;
@@ -2814,9 +2815,9 @@
     };
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Nonfatal warnings
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   function warning(code, objectId, message, details) {
     return { code, objectId: objectId || '', message, details: details || {} };
@@ -2989,9 +2990,9 @@
       .sort((a, b) => bytesCompare(a.code, b.code) || bytesCompare(a.objectId, b.objectId) || bytesCompare(a.details.otherId || '', b.details.otherId || ''));
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Full computation
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   const METHOD_LABELS = deepFreeze({
     referenceEvapotranspiration: 'Published equation',
@@ -3071,9 +3072,9 @@
     };
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Exports
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   const CSV_NOT_APPLICABLE = 'not applicable';
   const CSV_NO_TARGET = 'no target hardscape area';
@@ -3393,9 +3394,9 @@
     return lines.join('\n') + '\n';
   }
 
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
   // Public surface
-  // ---------------------------------------------------------------------------------------------
+  // --------------------------------------------------
 
   const api = deepFreeze(Object.assign(Object.create(null), {
     VERSION,

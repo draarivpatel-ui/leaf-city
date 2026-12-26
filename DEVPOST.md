@@ -1,5 +1,9 @@
 # Leaf City
 
+- Live Demo: https://aariv.xyz/leaf-city/
+- Public Repo: https://github.com/draarivpatel-ui/leaf-city
+- Demo Video: https://youtu.be/NQ91MQQSjsk
+
 ## Problem
 
 Urban planners, teachers, and community groups need to compare what happens when a paved or turf space is planted instead. Existing tools are either too complex for a quick screening or hide the assumptions behind the numbers. Leaf City is an offline planning tool that shows what changes when a paved or turf space is planted instead. Every number is labeled as a published equation, a source-calibrated estimate, or a planning assumption, so users can see exactly how much confidence to place in each result.
@@ -32,8 +36,8 @@ This project was built with AI assistance. The domain logic, scientific models, 
 
 ## Verified Test Counts
 
-- Unit and integration tests: `node --test tests/leaf_city.test.mjs` (all passing)
+- Unit and integration tests: `node --test tests/leaf_city.test.mjs` (130/130 passing)
 - Browser smoke test: `node tests/browser_smoke.mjs` (102 checks, all passing)
-- Total source size of the 6 counted runtime files: strictly under 500,000 bytes
+- Total source size of the 6 counted runtime files: 490,977 bytes (9,023 bytes headroom under 500,000)
 - Zero external dependencies, zero network requests, zero em or en dashes in runtime sources
 - Works fully offline after first load via service worker cache

@@ -1,16 +1,12 @@
-/*
- * Leaf City service worker. It caches only the static shell so the app keeps working
- * offline. Same-origin GET requests for shell files are network first with a cache
- * fallback. Everything else is left to the network and is never cached.
- */
+// Leaf City service worker. Caches only the static shell for offline use. Shell GET requests are network-first with cache fallback.
 (function () {
   'use strict';
 
   const CACHE_PREFIX = 'leaf-city-shell-';
-  const CACHE_NAME = 'leaf-city-shell-v4';
+  const CACHE_NAME = 'leaf-city-shell-v5';
   const SHELL_ENTRIES = ['./', './index.html', './styles.css', './src/app.js', './src/canopy_engine.js', './sw.js'];
 
-  // Cache keys drop any query or hash so versioned and plain URLs share one entry.
+  // Cache keys drop query and hash so versioned and plain URLs share one entry.
   function cacheKey(url) {
     const parsed = new URL(url);
     parsed.search = '';

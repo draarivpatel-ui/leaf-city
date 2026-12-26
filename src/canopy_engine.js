@@ -1,10 +1,4 @@
-/*
- * Leaf City canopy engine.
- * Pure deterministic domain logic. It holds the unit contract, the quarter-meter
- * raster, the scientific models, validation, the demo project, serialization, and
- * the export builders. It never reads the page, storage, the clock, randomness, or
- * the network, so one project always yields the same numbers and the same bytes.
- */
+// Leaf City canopy engine. Pure deterministic domain logic: units, raster, science, validation, demo, serialization, exports.
 (function () {
   'use strict';
 
@@ -76,7 +70,7 @@
     return isImperviousCover(coverKey);
   }
 
-  // Raster cover key to NRCS curve-number row.
+  // Cover to NRCS curve-number row.
   const CN_ROW_FOR_COVER = Object.freeze({
     'roof-dark': IMPLICIT_NAME,
     'roof-light': IMPLICIT_NAME,
@@ -93,7 +87,7 @@
     meadow: 'meadow',
   });
 
-  // Raster cover key to FHWA Rational Method row.
+  // Cover to FHWA Rational Method row.
   const RATIONAL_ROW_FOR_COVER = Object.freeze({
     'roof-dark': 'roof',
     'roof-light': 'roof',
@@ -110,7 +104,7 @@
     meadow: 'planted-open-space',
   });
 
-  // Raster cover key to the ground evapotranspiration override key.
+  // Cover to ground ET override key.
   const ET_KEY_FOR_COVER = Object.freeze({
     'roof-dark': IMPLICIT_NAME,
     'roof-light': IMPLICIT_NAME,
@@ -212,10 +206,6 @@
   const CLIMATE_DEFAULT_ID = 'hot-humid';
   const STORM_DEFAULT_ID = 'design-storm';
 
-  // --------------------------------------------------
-  // Generic helpers
-  // --------------------------------------------------
-
   function deepFreeze(value) {
     if (value === null || typeof value !== 'object') return value;
     const keys = Object.keys(value);
@@ -248,7 +238,7 @@
     return text.slice(0, end);
   }
 
-  // Rounds half away from zero at a display increment, then drops trailing zeros.
+  // Rounds half from zero at display increment, drops trailing zeros.
   function formatNumber(value, increment) {
     if (value === null || value === undefined || !Number.isFinite(value)) return 'not applicable';
     let text = trimFixed(Number(value).toFixed(decimalsOf(increment)));
@@ -256,7 +246,7 @@
     return text;
   }
 
-  // Export precision: twelve fixed decimals, trailing zeros trimmed, no exponent.
+  // Export: 12 fixed decimals, trailing zeros trimmed, no exponent.
   function formatExportNumber(value) {
     if (value === null || value === undefined) return '';
     let text = trimFixed(Number(value).toFixed(12));
@@ -279,10 +269,6 @@
     const proto = Object.getPrototypeOf(value);
     return proto === Object.prototype || proto === null;
   }
-
-  // --------------------------------------------------
-  // Unit contract
-  // --------------------------------------------------
 
   const units = deepFreeze({
     mmPerFoot: 304.8,
@@ -307,10 +293,6 @@
     squareFeetToM2(squareFeet) { return squareFeet * 0.09290304; },
     m2ToSquareFeet(m2) { return m2 / 0.09290304; },
   });
-
-  // --------------------------------------------------
-  // Species library
-  // --------------------------------------------------
 
   const SPECIES_ROWS = [
     { id: 'live-oak', scientificName: 'Quercus virginiana', layer: 'canopy-tree', habit: 'evergreen', matureCrownDiameterM: 18, crownHeightM: 9, defaultLAI: 4.6, shadeInterception: 0.85, kcMid: 0.72, bloomMonths: [3, 4], pollinatorValue: 0.25, nativeTags: ['na-southeast', 'na-south-central'] },
@@ -354,10 +336,6 @@
   const SPECIES = deepFreeze(SPECIES_ROWS.map(buildSpeciesRecord));
   const SPECIES_BY_ID = deepFreeze(Object.fromEntries(SPECIES.map((record) => [record.id, record])));
 
-  // --------------------------------------------------
-  // Deterministic serialization
-  // --------------------------------------------------
-
   function assertStableValue(value, ancestors) {
     const type = typeof value;
     if (value === null || type === 'boolean' || type === 'string') return;
@@ -394,15 +372,11 @@
     return JSON.stringify(sortStableKeys(value), null, 2);
   }
 
-  // --------------------------------------------------
-  // Pure science helpers
-  // --------------------------------------------------
-
   function saturatedVaporPressureKpa(tempC) {
     return 0.6108 * Math.exp((17.27 * tempC) / (tempC + 237.3));
   }
 
-  // FAO-56 Penman-Monteith reference evapotranspiration for a daily time step.
+  // FAO-56 Penman-Monteith reference ET for a daily time step.
   function computeReferenceEvapotranspiration(climate) {
     const svpMax = saturatedVaporPressureKpa(climate.tmaxC);
     const svpMin = saturatedVaporPressureKpa(climate.tminC);
@@ -434,7 +408,7 @@
       (1 - Math.exp(-3 * year / maturityYears)) / (1 - Math.exp(-3));
   }
 
-  // Nowak 1996 open-grown deciduous leaf-area regression, with its published bias correction.
+  // Nowak 1996 open-grown deciduous leaf-area regression with bias correction.
   function estimateNowakLeafArea(input) {
     const crownHeightM = input.crownHeightM;
     const crownDiameterM = input.crownDiameterM;
@@ -502,7 +476,7 @@
     };
   }
 
-  // Share-weighted planting properties. Rows are visited in their stored order.
+  // Share-weighted planting properties, rows in order.
   function effectiveSpeciesProperties(speciesMix, speciesById, season, modelOverrides) {
     let effectiveKc = 0;
     let effectiveLAI = 0;
@@ -562,7 +536,7 @@
     return clamp(Math.max(0, netRadiationMJm2day) / 20, 0, 1.1);
   }
 
-  // Surface-shade screening credit for one hardscape or roof cell under one canopy.
+  // Surface-shade screening credit for hardscape/roof cell under canopy.
   function estimateSurfaceCooling(input) {
     const alpha = absorptanceForSurface(input.surfaceType, input.modelOverrides);
     const materialFactor = Math.min(1, alpha / 0.90);
@@ -591,7 +565,7 @@
     return { sIn, iaIn: 0.2 * sIn };
   }
 
-  // NRCS runoff equation, evaluated in inches and returned in millimeters.
+  // NRCS runoff equation, inches in, millimeters out.
   function scsRunoffDepthMm(rainfallMm, curveNumber) {
     const pIn = rainfallMm / 25.4;
     const abstraction = scsAbstractionInches(curveNumber);
@@ -672,7 +646,7 @@
     for (let i = 0; i < ids.length; i += 1) {
       const proportion = proportions[i] / totalPlantedArea;
       positiveTerms += proportion * Math.log(proportion);
-      // Non-diluting: the best pollinator value among represented species.
+      // Non-diluting: best pollinator value among species.
       pollinatorScore = Math.max(pollinatorScore, speciesById[ids[i]].pollinatorValue);
       const months = speciesById[ids[i]].bloomMonths;
       for (let m = 0; m < months.length; m += 1) bloomMonths.add(months[m]);
@@ -684,8 +658,7 @@
     const nativeShare = nativeArea / totalPlantedArea;
     const bloomContinuity = bloomMonths.size / 12;
     const layerScore = layers.size / 4;
-    // Area-weighted evenness is reported but excluded from the score so adding native
-    // canopy strata never penalizes the total below the same plan without those strata.
+    // Area-weighted evenness reported, excluded from score so native strata never lower total.
     const score = 100 * (0.30 * richnessScore + 0.20 * nativeShare +
       0.15 * bloomContinuity + 0.20 * layerScore + 0.15 * pollinatorScore);
     return {
@@ -738,7 +711,7 @@
     return litersPerDay * 2.45 / 3.6;
   }
 
-  // Growing-season irrigation demand for one hydrozone in one year.
+  // Growing-season irrigation demand for hydrozone in year.
   function zoneWaterDemand(input) {
     const dailyDemandDepthMm = input.et0DemandMmDay * input.zoneKcSeasonal;
     const seasonalDemandDepthMm = dailyDemandDepthMm * input.growingSeasonDays;
@@ -759,7 +732,7 @@
     };
   }
 
-  // Water, labor, replacement, and total generic cost units for each annual row.
+  // Water, labor, replacement, total generic cost per annual row.
   function computeCostSchedule(annualRows, installationCostUnits, waterCostPerM3, laborRatePerHour) {
     let tenYearCostUnits = 0;
     const years = annualRows.map((row) => {
@@ -781,10 +754,7 @@
     return { years, tenYearCostUnits };
   }
 
-  // --------------------------------------------------
-  // Lattice geometry. Cell centers sit at (250i + 125, 250j + 125) millimeters, so every
-  // inclusion test is an exact integer comparison.
-  // --------------------------------------------------
+  // Lattice geometry. Centers at (250i+125, 250j+125) mm; exact integer comparison.
 
   function firstCenterAtOrAfter(mm) {
     return Math.ceil((mm - 125) / CELL_MM);
@@ -832,7 +802,7 @@
     };
   }
 
-  // Largest integer strictly below numerator / denominator, for integer operands.
+  // Largest integer strictly below numerator/denominator for integers.
   function supBelowQuotient(numerator, denominator) {
     const quotient = Math.trunc(numerator / denominator);
     const remainder = numerator - denominator * quotient;
@@ -855,8 +825,7 @@
     return merged;
   }
 
-  // Inclusive column ranges for one scanline of a polygon. A cell center is included when it
-  // lies exactly on an edge, or when an odd number of edge intersections lie to its right.
+  // Scanline column ranges. Center included if on edge or odd intersections to its right.
   function polygonRowRanges(points, cy) {
     const count = points.length;
     const sups = [];
@@ -912,7 +881,7 @@
     }
   }
 
-  // Included boundary cell indices for a shape, sorted ascending by cell index.
+  // Included boundary cell indices for a shape, sorted ascending.
   function collectShapeCells(shape, grid) {
     const out = [];
     visitShapeRows(shape, (j, ranges) => {
@@ -930,7 +899,7 @@
     return Uint32Array.from(out);
   }
 
-  // Lattice cells covered by a shape before any boundary clipping.
+  // Lattice cells covered by a shape before boundary clipping.
   function countShapeCells(shape) {
     let count = 0;
     visitShapeRows(shape, (j, ranges) => {
@@ -972,10 +941,6 @@
     return { nx, ny, mask, boundaryCellIndices: indices };
   }
 
-  // --------------------------------------------------
-  // Deterministic ids
-  // --------------------------------------------------
-
   function escapeRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
@@ -998,10 +963,6 @@
       candidate += 1n;
     }
   }
-
-  // --------------------------------------------------
-  // Factory state and the fictional demo site
-  // --------------------------------------------------
 
   function createDefaultSettings() {
     return {
@@ -1178,10 +1139,6 @@
     }
     return project;
   }
-
-  // --------------------------------------------------
-  // Validation
-  // --------------------------------------------------
 
   const TOP_LEVEL_KEYS = ['version', 'projectName', 'site', 'surfaces', 'plantings', 'customSpecies', 'climate', 'storm', 'settings', 'referenceImage'];
   const SITE_KEYS = ['boundary', 'defaultGround', 'soilGroup', 'regionTag', 'displayUnits'];
@@ -1591,8 +1548,7 @@
     return positive === 0 ? 0 : positive;
   }
 
-  // Normalizes names, geometry, mix order, share sums, tag order, rotation, and the
-  // boundary origin on a clone. It runs only after the structural pass has passed.
+  // Normalizes names, geometry, mix order, shares, tags, rotation, origin on clone after structural pass.
   function canonicalize(project) {
     project.projectName = project.projectName.trim();
     for (let i = 0; i < project.customSpecies.length; i += 1) {
@@ -2097,10 +2053,6 @@
     return stableStringify(validateProject(project)) + '\n';
   }
 
-  // --------------------------------------------------
-  // Scenario raster
-  // --------------------------------------------------
-
   function conversionFor(planting) {
     if (planting.phase === 'baseline' || planting.groundAction === 'none') return null;
     if (planting.kind === 'tree') {
@@ -2120,7 +2072,7 @@
     return { type: 'circle', cx: planting.shape.cx, cy: planting.shape.cy, r: Math.max(0, scaled) };
   }
 
-  // Season-independent and season-specific planting coefficients used by every model.
+  // Season-independent and season-specific planting coefficients for models.
   function plantingModel(project, planting, library) {
     const overrides = project.settings.modelOverrides;
     const leafOn = effectiveSpeciesProperties(planting.speciesMix, library, 'leaf-on', overrides);
@@ -2335,10 +2287,6 @@
       },
     };
   }
-
-  // --------------------------------------------------
-  // Model sections
-  // --------------------------------------------------
 
   function groundEtCoefficient(coverKey, season, overrides) {
     const map = overrides ? overrides.groundEtCoefficientByCoverKey : undefined;
@@ -2666,10 +2614,6 @@
     };
   }
 
-  // --------------------------------------------------
-  // Maintenance and multi-year water budget
-  // --------------------------------------------------
-
   function allocateDominant(cellsList, kcList, rankList, cellCount) {
     const bestKc = new Float64Array(cellCount).fill(-1);
     const bestRank = new Int32Array(cellCount).fill(-1);
@@ -2814,10 +2758,6 @@
       },
     };
   }
-
-  // --------------------------------------------------
-  // Nonfatal warnings
-  // --------------------------------------------------
 
   function warning(code, objectId, message, details) {
     return { code, objectId: objectId || '', message, details: details || {} };
@@ -2990,10 +2930,6 @@
       .sort((a, b) => bytesCompare(a.code, b.code) || bytesCompare(a.objectId, b.objectId) || bytesCompare(a.details.otherId || '', b.details.otherId || ''));
   }
 
-  // --------------------------------------------------
-  // Full computation
-  // --------------------------------------------------
-
   const METHOD_LABELS = deepFreeze({
     referenceEvapotranspiration: 'Published equation',
     cropCoefficient: 'Published equation',
@@ -3071,10 +3007,6 @@
       },
     };
   }
-
-  // --------------------------------------------------
-  // Exports
-  // --------------------------------------------------
 
   const CSV_NOT_APPLICABLE = 'not applicable';
   const CSV_NO_TARGET = 'no target hardscape area';
@@ -3393,10 +3325,6 @@
     for (let i = 0; i < REPORT_REFERENCES.length; i += 1) lines.push((i + 1) + '. ' + REPORT_REFERENCES[i]);
     return lines.join('\n') + '\n';
   }
-
-  // --------------------------------------------------
-  // Public surface
-  // --------------------------------------------------
 
   const api = deepFreeze(Object.assign(Object.create(null), {
     VERSION,

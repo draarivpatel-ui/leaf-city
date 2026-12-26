@@ -1,5 +1,9 @@
 # Leaf City
 
+- Live Demo: https://aariv.xyz/leaf-city/
+- Public Repo: https://github.com/draarivpatel-ui/leaf-city
+- Demo Video: https://youtu.be/NQ91MQQSjsk
+
 Leaf City is an offline planning tool that shows what changes when a paved or turf space is planted instead. You draw a site, its existing surfaces and trees, and a proposed plan. The map, the impact cards, the comparison chart, the bloom calendar, and the water budget update together from one deterministic engine.
 
 It has no framework, no build step, no package, no font download, and no network calls. Everything runs in the browser.

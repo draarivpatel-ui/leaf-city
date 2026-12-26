@@ -53,7 +53,7 @@
           <div class="field"><label for="displayUnits">Display units</label><select id="displayUnits"><option value="metric">Metric</option><option value="imperial">Imperial</option></select></div>
           <details class="rail-details">
             <summary>Reference image</summary>
-            <p class="hint">A PNG, JPEG, or WebP image up to 10 MiB and 6000 px. It stays on this device and is never saved into the project file.</p>
+            <p class="hint">PNG, JPEG, or WebP image up to 10 MiB and 6000 px. Stays on device, never saved into project file.</p>
             <div class="field"><label for="referenceImageInput">Image file</label><input id="referenceImageInput" type="file" accept="image/png,image/jpeg,image/webp"></div>
             <div class="field"><label for="referenceOpacity">Image opacity</label><input id="referenceOpacity" type="range" min="0" max="1" step="0.05"></div>
             <div class="button-row">
@@ -83,7 +83,7 @@
             <label class="choice"><input type="radio" name="surfacePhase" id="surfacePhaseProposed" value="proposed"> Proposed replacement</label>
           </fieldset>
           <div class="field"><label for="surfaceType">Surface type</label><select id="surfaceType"></select></div>
-          <p class="hint">Draw with the rectangle, circle, or polygon map tool. Later surfaces override earlier ones.</p>
+          <p class="hint">Draw with rectangle, circle, or polygon tool. Later surfaces override earlier ones.</p>
           <div class="button-row"><button id="drawSurfaceBtn" class="btn btn-primary" type="button">Draw surface</button></div>
         </section>
 
@@ -100,7 +100,7 @@
           </fieldset>
           <div class="field" id="treeSpeciesField"><label for="treeSpecies">Tree species</label><select id="treeSpecies"></select></div>
           <div id="mixEditor" hidden>
-            <p class="hint">Species shares must add up to 100 percent.</p>
+            <p class="hint">Species shares must add to 100 percent.</p>
             <div id="mixRows"></div>
             <div class="button-row"><button id="addMixRowBtn" class="btn" type="button">Add species</button><span class="hint" id="mixSum" role="status"></span></div>
           </div>
@@ -127,7 +127,7 @@
             <label class="choice"><input type="radio" name="season" id="seasonLeafOn" value="leaf-on" checked> Leaf on, summer</label>
             <label class="choice"><input type="radio" name="season" id="seasonLeafOff" value="leaf-off"> Leaf off, winter</label>
           </fieldset>
-          <p class="hint">Presets are generic archetypes, not weather records. Editing a value switches the preset to custom.</p>
+          <p class="hint">Presets are generic archetypes, not weather records. Editing switches to custom.</p>
           <div class="field-row">
             <div class="field"><label for="climateTmax">Daily maximum</label><input id="climateTmax" type="number" step="0.1"><span class="unit-note" data-unit="temp"></span></div>
             <div class="field"><label for="climateTmin">Daily minimum</label><input id="climateTmin" type="number" step="0.1"><span class="unit-note" data-unit="temp"></span></div>
@@ -168,11 +168,11 @@
           <label class="choice"><input type="checkbox" id="includeExisting"> Include existing vegetation in the budget, an advanced comparison</label>
           <details class="rail-details">
             <summary>Advanced assumptions</summary>
-            <p class="hint">Editable planning assumptions. Establishment water multipliers for years 0, 1, and later.</p>
+            <p class="hint">Editable planning assumptions. Establishment water multipliers for years 0, 1, later.</p>
             <div class="field-row" id="waterMultipliers"></div>
-            <p class="hint">Establishment labor multipliers for years 0, 1, and later.</p>
+            <p class="hint">Establishment labor multipliers for years 0, 1, later.</p>
             <div class="field-row" id="laborMultipliers"></div>
-            <p class="hint">Model coefficient overrides from 0 to 1. Each one replaces its built in coefficient everywhere in this plan.</p>
+            <p class="hint">Model coefficient overrides 0 to 1. Each replaces its built-in coefficient everywhere in plan.</p>
             <div id="overrideEditor"></div>
             <div class="button-row"><button id="resetOverridesBtn" class="btn" type="button">Reset overrides to defaults</button></div>
           </details>
@@ -236,7 +236,7 @@
       <div id="warningStrip" class="warning-strip" role="status" hidden></div>
       <section class="evidence-section" aria-labelledby="impactHeading">
         <h2 id="impactHeading">Impact</h2>
-        <p class="evidence-note">Physical benefits are conditional on establishment and are not reduced by expected mortality.</p>
+        <p class="evidence-note">Physical benefits conditional on establishment, not reduced by expected mortality.</p>
         <div class="impact-cards" id="impactCards">
           <button type="button" class="impact-card" id="cardCanopy" data-metric="canopy"><span class="impact-label"><span id="cardCanopyLabel">Canopy cover, year 5</span> <span class="impact-note" id="cardCanopyNote">Planning assumption. Change, proposed minus baseline</span></span><span class="impact-value" id="cardCanopyValue">not applicable</span><span class="impact-detail" id="cardCanopyDetail"></span></button>
           <button type="button" class="impact-card" id="cardCooling" data-metric="cooling"><span class="impact-label"><span id="cardCoolingLabel">Surface cooling</span> <span class="impact-note" id="cardCoolingNote">Source-calibrated estimate, a screening estimate</span></span><span class="impact-value" id="cardCoolingValue">not applicable</span><span class="impact-detail" id="cardCoolingDetail"></span></button>
@@ -254,7 +254,7 @@
       </section>
       <section class="evidence-section" aria-labelledby="explainHeading">
         <h2 id="explainHeading">What the map shows</h2>
-        <p id="mapExplanation" class="evidence-note">Select an impact card to highlight the cells behind its number.</p>
+        <p id="mapExplanation" class="evidence-note">Select impact card to highlight cells behind its number.</p>
       </section>
       <section class="evidence-section" aria-labelledby="bloomHeading">
         <h2 id="bloomHeading">Bloom calendar</h2>
@@ -262,7 +262,7 @@
       </section>
       <section class="evidence-section" aria-labelledby="budgetHeading">
         <h2 id="budgetHeading">Water and maintenance budget</h2>
-        <p class="evidence-note">A leaf on growing season planning budget for new plantings. Cost units are generic until you enter local values.</p>
+        <p class="evidence-note">Leaf-on growing season planning budget for new plantings. Cost units generic until local values entered.</p>
         <div id="budgetTable"></div>
         <details class="table-details"><summary>Irrigation by water need</summary><div id="hydrozoneTable"></div></details>
       </section>
@@ -284,7 +284,7 @@
 
   <dialog id="exportMenu" class="menu-dialog" aria-labelledby="exportHeading">
     <h2 id="exportHeading">Export</h2>
-    <p class="hint">Every file is generated on this device. Nothing is sent anywhere.</p>
+    <p class="hint">Every file generated on this device. Nothing sent anywhere.</p>
     <div class="menu-list">
       <button id="exportMetricsBtn" class="btn" type="button">Metrics CSV</button>
       <button id="exportPlantingsBtn" class="btn" type="button">Plantings CSV</button>
@@ -292,7 +292,7 @@
       <button id="exportProjectBtn" class="btn" type="button">Project JSON</button>
       <button id="exportPrintBtn" class="btn" type="button">Print report</button>
     </div>
-    <p class="hint" id="exportImageNotice" hidden>This project stores image calibration. Reselect the local image after importing it on another device.</p>
+    <p class="hint" id="exportImageNotice" hidden>Project stores image calibration. Reselect local image after importing on another device.</p>
     <button id="exportCloseBtn" class="btn btn-quiet" type="button">Close</button>
   </dialog>
 
@@ -307,7 +307,7 @@
 
   <dialog id="speciesDialog" class="menu-dialog species-dialog" aria-labelledby="speciesHeading">
     <h2 id="speciesHeading">Custom species</h2>
-    <p class="hint">Numeric fields are transparent planning defaults. Blank care fields use the layer default.</p>
+    <p class="hint">Numeric fields are transparent planning defaults. Blank care fields use layer default.</p>
     <div class="field"><label for="csId">Species id</label><input id="csId" type="text" maxlength="64" autocomplete="off" spellcheck="false"></div>
     <div class="field"><label for="csCommon">Common name</label><input id="csCommon" type="text" maxlength="80" autocomplete="off"></div>
     <div class="field"><label for="csScientific">Scientific name</label><input id="csScientific" type="text" maxlength="120" autocomplete="off"></div>

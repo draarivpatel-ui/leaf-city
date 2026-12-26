@@ -1,9 +1,4 @@
-/*
- * Leaf City application. It wires the page to the engine, draws the map, saves the
- * project locally, runs the guided demo, handles the theme, and registers the service
- * worker. All scientific arithmetic lives in the engine. This file only displays what
- * the engine returns.
- */
+// Leaf City application. Wires page to engine, draws map, saves project, runs guide, handles theme, registers service worker. Science lives in the engine.
 (function () {
   'use strict';
 
@@ -25,8 +20,8 @@
   const IMPERVIOUS_COVERS = ['roof-dark', 'roof-light', 'roof-generic', 'asphalt', 'concrete', 'pavers'];
   const SURFACE_LABELS = {
     'roof-dark': 'Dark roof', 'roof-light': 'Light roof', 'roof-generic': 'Generic roof', asphalt: 'Asphalt',
-    concrete: 'Concrete', pavers: 'Pavers', 'turf-good': 'Turf in good condition', 'turf-fair': 'Turf in fair condition',
-    'turf-poor': 'Turf in poor condition', 'bare-compacted': 'Compacted bare ground',
+    concrete: 'Concrete', pavers: 'Pavers', 'turf-good': 'Turf, good condition', 'turf-fair': 'Turf, fair condition',
+    'turf-poor': 'Turf, poor condition', 'bare-compacted': 'Compacted bare ground',
   };
   const LAYER_LABELS = { 'canopy-tree': 'Canopy tree', 'small-tree': 'Small tree', shrub: 'Shrub', 'forb-grass-bed': 'Forb or grass bed' };
 
@@ -77,10 +72,6 @@
     held[keys[keys.length - 1]] = value;
   }
 
-  // --------------------
-  // State
-  // --------------------
-
   const state = {
     project: E.createInitialState(),
     result: null,
@@ -117,13 +108,9 @@
     return colorCache[name];
   }
 
-  // --------------------
-  // Units and formatting
-  // --------------------
-
   const imperialRound = (value, increment) => Number(E.formatNumber(value, increment));
 
-  // The product is folded to a millionth of a millimeter first, so an exact tie such as 0.5005 m rounds half away from zero.
+  // Folded to millionth of mm first, exact tie like 0.5005 m rounds half from zero.
   const LENGTH = {
     show: (mm) => (isImperial() ? imperialRound(U.mmToFeet(mm), 0.01) : Number(E.formatNumber(mm / 1000, 0.001))),
     parse: (value) => Math.floor((isImperial() ? Math.round(Math.abs(value * U.mmPerFoot) * 1e6) : Math.round(Math.abs(value * 1000) * 1e6)) / 1e6 + 0.5) * Math.sign(value || 1),
@@ -155,7 +142,7 @@
     unit: () => (isImperial() ? 'mph' : 'm/s'),
   };
 
-  // Engine text plus digit grouping in the whole part, so large volumes and areas stay readable.
+  // Engine text plus digit grouping in whole part for readability.
   function num(value, increment) {
     const parts = String(E.formatNumber(value, increment)).split('.');
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -198,15 +185,11 @@
     return (value > 0 ? '+' : '-') + text + ' ' + unit;
   }
 
-  // A reduction below zero is an increase, so it is never worded as a negative amount of less.
+  // A reduction below zero is an increase, never worded as negative less.
   function reductionText(reduction, percent, format) {
     if (reduction === 0) return 'no change yet';
     return (percent === null ? format(Math.abs(reduction)) : num(Math.abs(percent), 0.1) + '%') + (reduction < 0 ? ' more' : ' less');
   }
-
-  // --------------------
-  // Messages, validation, history, and the edit pipeline
-  // --------------------
 
   function toast(message, kind) {
     const region = $('toastRegion');
@@ -250,8 +233,7 @@
     region.scrollIntoView({ block: 'nearest' });
   }
 
-  // Dismissing hides the message and leaves the field's own error state until it is edited or the next change applies.
-  // Focus leaves with the button, so it moves on to the open coordinate editor, or to the Select tool.
+  // Dismissing hides message, leaves field error state. Focus moves to coordinate editor or Select.
   function dismissValidation() {
     const region = $('validationRegion');
     const held = region.contains(document.activeElement);
@@ -265,7 +247,7 @@
     if (held && next) next.focus();
   }
 
-  // Maps an engine field path back to the control that edits it, when one exists.
+  // Maps engine field path back to its control, when one exists.
   function controlForField(field) {
     const exact = FIELD_BINDINGS.find((binding) => binding.errorField === field);
     if (exact) return $(exact.id);
@@ -344,7 +326,7 @@
     } catch (error) {
       if (!state.storageWarned) {
         state.storageWarned = true;
-        toast('This browser could not save the plan, so it stays in memory for this session only.', 'warning');
+        toast('Browser could not save plan, stays in memory this session only.', 'warning');
       }
     }
   }
@@ -377,10 +359,6 @@
     const ids = state.project.surfaces.map((item) => item.id).concat(state.project.plantings.map((item) => item.id));
     return E.nextId(state.project.plantings.map((item) => item.id), ids, 'plant-');
   }
-
-  // --------------------
-  // Map view
-  // --------------------
 
   const view = { scale: 1, ox: 0, oy: 0, width: 0, height: 0, worldW: 40000, worldH: 25000, fitted: false, userAdjusted: false };
 
@@ -438,7 +416,7 @@
     canvas.height = Math.round(view.height * dpr);
     canvas.style.width = view.width + 'px';
     canvas.style.height = view.height + 'px';
-    // Only fit on initial load or when the user has not manually zoomed or panned.
+    // Only fit on initial load or when user has not manually zoomed or panned.
     if (!view.userAdjusted) fitView();
   }
 
@@ -488,10 +466,6 @@
     }
     return pointInPolygon(shape.points, x, y);
   }
-
-  // --------------------
-  // Canvas layers built from the engine raster
-  // --------------------
 
   const layerCache = { result: null, theme: '', base: null, heat: null, storm: null, metric: null, highlight: null };
 
@@ -713,10 +687,6 @@
     if (state.layers.canopy) drawCanopy(ctx);
   }
 
-  // --------------------
-  // Vector overlay
-  // --------------------
-
   function isSelected(kind, id) {
     return state.selection !== null && state.selection.kind === kind && state.selection.id === id;
   }
@@ -789,7 +759,7 @@
     const boundary = state.project.site.boundary;
     if (!boundary) {
       addLabel(svg, view.width / 2, view.height / 2, 'Draw a rectangular site to begin', { 'text-anchor': 'middle', 'font-size': 16 });
-      // A boundary being drawn is still shown, so its corners and size are visible before Enter.
+      // Boundary being drawn is still shown so corners and size visible before Enter.
       renderDraft(svg);
       return;
     }
@@ -854,7 +824,7 @@
     renderScaleBar(svg);
     renderNorthArrow(svg);
     if (state.layers.reference && state.reference.image && state.reference.fit && state.project.referenceImage.metersPerPixel === null) {
-      addLabel(svg, state.reference.fit.left, state.reference.fit.top - 6, 'Image shown for reference only, scale not calibrated', { 'font-size': 11 });
+      addLabel(svg, state.reference.fit.left, state.reference.fit.top - 6, 'Image for reference only, scale not calibrated', { 'font-size': 11 });
     }
   }
 
@@ -874,10 +844,6 @@
     svg.append(svgEl('path', { d: 'M' + x + ' ' + (y - 12) + ' l-5 12 h10 z', class: 'scale-bar', style: 'fill: var(--text)' }));
     addLabel(svg, x, y - 16, 'N', { 'text-anchor': 'middle', 'font-size': 11 });
   }
-
-  // --------------------
-  // Draft, measure, hit testing, and dragging
-  // --------------------
 
   function translateShape(shape, dx, dy) {
     if (shape.type === 'rect') return { type: 'rect', x: shape.x + dx, y: shape.y + dy, w: shape.w, h: shape.h };
@@ -1076,10 +1042,6 @@
     }
   }
 
-  // --------------------
-  // Pointer and keyboard tools
-  // --------------------
-
   function renderMap() {
     renderCanvas();
     renderSvg();
@@ -1103,7 +1065,7 @@
     const note = $('drawTargetNote');
     let text = '';
     if (state.tool === 'select') text = 'Select, move, and resize objects';
-    else if (state.tool === 'measure') text = 'Click points to measure, press Enter or double click to finish';
+    else if (state.tool === 'measure') text = 'Click points to measure, Enter or double-click to finish';
     else if (state.drawTarget === 'boundary') text = 'Drawing the site boundary';
     else if (state.drawTarget === 'surface') text = 'Drawing a ' + (radioValue('surfacePhase') === 'proposed' ? 'proposed replacement' : 'existing') + ' surface';
     else {
@@ -1119,10 +1081,10 @@
   }
 
   function setTool(tool, options) {
-    // A tree crown is always a circle, whatever tool was chosen for it.
+    // A tree crown is always a circle, whatever tool was chosen.
     if ((tool === 'rect' || tool === 'polygon') && effectiveDrawTarget() === 'planting' && currentPlantingKind() === 'tree') {
       tool = 'circle';
-      toast('A tree crown is a circle, so the circle tool is selected.');
+      toast('Tree crown is a circle, so circle tool is selected.');
     }
     state.tool = tool;
     state.draft = null;
@@ -1138,8 +1100,7 @@
     if (options && options.seed) seedDraft(Boolean(options.focusFields));
   }
 
-  // A drawing tool armed from a button opens a draft at the site center, so its coordinates can be typed and
-  // Enter creates it without a pointer. A drag on the map replaces the draft.
+  // Button-armed tool opens draft at site center. Enter creates. Drag replaces.
   function seedDraft(focusFields) {
     if (state.tool !== 'rect' && state.tool !== 'circle' && state.tool !== 'polygon') return;
     const world = boundarySize();
@@ -1161,7 +1122,7 @@
     renderObjectSelect();
     renderMap();
     renderInspector();
-    announce('Draft started at the site center. Type coordinates, then press Enter to create it, or press Escape to cancel.');
+    announce('Draft started at site center. Type coordinates, Enter to create, Escape to cancel.');
     if (focusFields) {
       const first = $('coordinateFields').querySelector('input, textarea');
       if (first) first.focus();
@@ -1225,7 +1186,7 @@
     try {
       svg.setPointerCapture(event.pointerId);
     } catch (error) {
-      // Pointer capture is a convenience. Drawing still works without it.
+      // Pointer capture is a convenience. Drawing works without it.
     }
     if (state.calibrating) {
       calibrationClick(point, world);
@@ -1249,7 +1210,7 @@
       }
       return;
     }
-    // A stroke with the pointer starts a fresh shape, so it replaces the draft that a button placed.
+    // A pointer stroke starts a fresh shape, replacing any button-placed draft.
     if (state.draft && state.draft.seeded) state.draft = null;
     if (tool === 'rect' || tool === 'circle') {
       const x = snap(world.x);
@@ -1365,14 +1326,14 @@
 
   const sitsIn = (node, selector) => node instanceof Element && Boolean(node.closest(selector));
 
-  // A button pressed by keyboard reports a click with detail 0, which also moves focus into the draft coordinates.
+  // Keyboard button press reports click with detail 0, moving focus into draft coordinates.
   const fromButton = (event) => ({ seed: true, focusFields: event.detail === 0 });
 
   function onKeyDown(event) {
     const key = event.key;
     const mod = event.metaKey || event.ctrlKey;
     if (mod && (key === 'z' || key === 'Z' || key === 'y' || key === 'Y')) {
-      // A field keeps its own undo for the text typed into it, so the plan history never runs from inside one.
+      // A field keeps its own undo, so plan history never runs from inside one.
       if (isTextEntry(event.target)) return;
       const redo = key === 'y' || key === 'Y' || event.shiftKey;
       event.preventDefault();
@@ -1398,7 +1359,7 @@
       return;
     }
     if (isTypingTarget(event.target)) {
-      // Enter applies the coordinates. Shift+Enter still adds a line to the vertex list.
+      // Enter applies coordinates. Shift+Enter adds a vertex line.
       if (key === 'Enter' && !event.shiftKey && event.target.closest('#coordinateEditor')) {
         event.preventDefault();
         applyCoordinates();
@@ -1411,7 +1372,7 @@
       return;
     }
     if (key === 'Enter') {
-      // A shape drawn with the pointer finishes on Enter, ahead of any button that still holds focus.
+      // A pointer-drawn shape finishes on Enter, ahead of any focused button.
       if (state.draft && state.draft.pointer) {
         event.preventDefault();
         finishDraft();
@@ -1432,12 +1393,7 @@
     }
   }
 
-  // --------------------
-  // Creating objects and the coordinate editor
-  // --------------------
-
-  // Pavement is read from the proposed plan before any planting converts it, which is the cover the engine
-  // checks. A planting drafted over a proposed surface therefore depaves like one over existing pavement.
+  // Pavement read from proposed plan before planting. Planting over proposed surface depaves like existing.
   function sealedAt(x, y) {
     const cells = state.result ? state.result.proposed.cells : null;
     if (!cells) return false;
@@ -1525,7 +1481,7 @@
       candidate.plantings.push(created);
     }
     if (!commitCandidate(candidate)) {
-      // The refused draft stays on the map with its editor open, so its coordinates can be corrected and Enter tries again.
+      // Refused draft stays on map with editor open for correction and retry.
       draft.invalid = true;
       state.draft = draft;
       renderMap();
@@ -1533,8 +1489,7 @@
       return false;
     }
     if (created) {
-      // The commit redraws without the draft, which hides the editor for a moment, so focus returns to the
-      // field that Enter was pressed in and keyboard editing carries straight on to the new object.
+      // Commit redraws without draft. Focus returns to Enter field so keyboard editing continues.
       selectObject(target, created.id);
       if (held && $(held)) $(held).focus();
       toast('Added ' + (target === 'planting' ? plantingLabel(created) : surfaceLabel(created)) + '.');
@@ -1573,7 +1528,7 @@
   function renderInspector() {
     const editor = $('coordinateEditor');
     const fields = $('coordinateFields');
-    // Focus stays on the same coordinate field across a redraw, so Enter and Tab keep working after an update.
+    // Focus stays on same coordinate field across redraws so Enter and Tab keep working.
     const held = fields.contains(document.activeElement) ? document.activeElement.id : '';
     clear(fields);
     const selected = state.selection ? findObject(state.selection.kind, state.selection.id) : null;
@@ -1659,10 +1614,6 @@
     if (commitCandidate(candidate)) toast('Crown reset to the species default for ' + speciesMap()[target.speciesMix[0].speciesId].commonName + '.');
   }
 
-  // --------------------
-  // Reference image and two point calibration
-  // --------------------
-
   function revokeReferenceUrl() {
     if (state.reference.url) URL.revokeObjectURL(state.reference.url);
     state.reference.url = null;
@@ -1724,7 +1675,7 @@
       syncReferenceControls();
       $('referenceStatus').textContent = saved
         ? 'Image loaded at ' + image.naturalWidth + ' by ' + image.naturalHeight + ' pixels. Its scale is not calibrated yet.'
-        : 'Image loaded, but its file details could not be saved to the plan.';
+        : 'Image loaded, but file details could not be saved to the plan.';
       renderMap();
     };
     image.onerror = () => {
@@ -1783,7 +1734,7 @@
     state.draft = null;
     state.measure = null;
     $('referenceImageInput').closest('details').open = true;
-    $('referenceStatus').textContent = 'Click one end of a length you know on the image, then the other end.';
+    $('referenceStatus').textContent = 'Click one end of a known length on the image, then the other end.';
     renderMap();
   }
 
@@ -1817,7 +1768,7 @@
     const knownM = Number($('scaleDistance').value);
     if (!(knownM > 0)) {
       $('referenceImageInput').closest('details').open = true;
-      showValidationError(new Error('Enter the real length of the calibration line in the Line length field, then choose Calibrate scale again to apply it.'), $('scaleDistance'));
+      showValidationError(new Error('Enter the real length of the calibration line in the Line length field, then choose Calibrate scale again to apply.'), $('scaleDistance'));
       return false;
     }
     const first = pending.points[0];
@@ -1825,7 +1776,7 @@
     const pixelDistance = Math.hypot(first.pixel.x - second.pixel.x, first.pixel.y - second.pixel.y);
     if (pixelDistance < 2) {
       resetCalibration();
-      toast('The two calibration points are too close together. Choose Calibrate scale to start again.', 'warning');
+      toast('Calibration points too close together. Choose Calibrate scale to start again.', 'warning');
       return false;
     }
     const candidate = clone(state.project);
@@ -1862,10 +1813,6 @@
     });
   }
 
-  // --------------------
-  // Plan rail
-  // --------------------
-
   const FIELD_BINDINGS = [
     { id: 'projectName', path: 'projectName', kind: 'text' },
     { id: 'soilGroup', path: 'site.soilGroup', kind: 'select' },
@@ -1892,20 +1839,20 @@
     { id: 'includeExisting', path: 'settings.includeExistingInBudget', kind: 'checkbox' },
   ];
 
-  // Each group offers exactly the keys the engine accepts, which are table rows rather than raster cover keys.
+  // Each group offers engine-accepted keys (table rows, not raster keys).
   const OVERRIDE_GROUPS = [
-    { key: 'rationalCByCoverKey', label: 'Runoff coefficient by ground cover', keys: () => Object.keys(E.RATIONAL_C_TABLE) },
-    { key: 'materialAbsorptanceBySurfaceType', label: 'Solar absorptance by surface type', keys: () => Object.keys(E.MATERIALS) },
-    { key: 'groundEtCoefficientByCoverKey', label: 'Ground water use coefficient by ground cover', keys: () => Object.keys(E.GROUND_ET_COEFFICIENTS) },
+    { key: 'rationalCByCoverKey', label: 'Runoff coefficient by cover', keys: () => Object.keys(E.RATIONAL_C_TABLE) },
+    { key: 'materialAbsorptanceBySurfaceType', label: 'Solar absorptance by surface', keys: () => Object.keys(E.MATERIALS) },
+    { key: 'groundEtCoefficientByCoverKey', label: 'Ground water use coefficient by cover', keys: () => Object.keys(E.GROUND_ET_COEFFICIENTS) },
     { key: 'seasonalFactorByHabit', label: 'Seasonal crop factor by habit', keys: () => E.HABITS },
-    { key: 'leafOffShadeMultiplierByHabit', label: 'Leaf off shade multiplier by habit', keys: () => E.HABITS },
-    { key: 'leafOffLeafFractionByHabit', label: 'Leaf off leaf fraction by habit', keys: () => E.HABITS },
+    { key: 'leafOffShadeMultiplierByHabit', label: 'Leaf-off shade multiplier by habit', keys: () => E.HABITS },
+    { key: 'leafOffLeafFractionByHabit', label: 'Leaf-off leaf fraction by habit', keys: () => E.HABITS },
   ];
   const OVERRIDE_LABELS = {
-    'asphalt-street': 'Asphalt streets', 'brick-pavers': 'Brick pavers', 'drives-walks': 'Concrete drives and walks',
-    roof: 'Every roof type', 'planted-open-space': 'Planted open space, brush, and meadow', unimproved: 'Unimproved compacted ground',
-    'heavy-soil-lawn': 'Lawn on heavy soil, every turf condition', impervious: 'Pavement and roof',
-    'open-space-good': 'Open space in good condition', deciduous: 'Deciduous', evergreen: 'Evergreen', herbaceous: 'Herbaceous',
+    'asphalt-street': 'Asphalt streets', 'brick-pavers': 'Brick pavers', 'drives-walks': 'Concrete drives/walks',
+    roof: 'All roof types', 'planted-open-space': 'Planted open space, brush, meadow', unimproved: 'Unimproved compacted ground',
+    'heavy-soil-lawn': 'Lawn on heavy soil, all turf conditions', impervious: 'Pavement/roof',
+    'open-space-good': 'Open space, good condition', deciduous: 'Deciduous', evergreen: 'Evergreen', herbaceous: 'Herbaceous',
   };
 
   const MULTIPLIER_LABELS = ['Planting year', 'Second year', 'Later years'];
@@ -2103,10 +2050,6 @@
       note.textContent = units[key] || note.textContent;
     });
   }
-
-  // --------------------
-  // Species, planting controls, and the custom species dialog
-  // --------------------
 
   const GROUND_ACTION_LABELS = {
     none: 'None, straight into the ground as it is',
@@ -2466,7 +2409,7 @@
       try {
         localStorage.removeItem(STORAGE_PROJECT);
       } catch (error) {
-        // Storage can be unavailable. The empty project simply stays in memory.
+        // Storage unavailable. Empty project stays in memory.
       }
       afterProjectChange({});
       fitView();
@@ -2477,7 +2420,7 @@
 
   const RAIL_GROUPS = ['Site', 'Surfaces', 'Plants', 'Climate', 'Settings'];
 
-  // Choosing a group opens the sheet on a phone. A layout pass only redraws and leaves the sheet as it is.
+  // Choosing a group opens sheet on phone. Layout pass only redraws.
   function activateGroup(name, keepSheet) {
     if (state.narrow && !keepSheet) setRailCollapsed(false);
     state.activeGroup = name;
@@ -2508,7 +2451,7 @@
       setRailCollapsed(false);
       setHeaderOpen(false);
     } else if (!wasNarrow) {
-      // On a phone the sheet starts closed, so the map is visible until the tools are asked for.
+      // On phone sheet starts closed so map visible until tools asked for.
       setRailCollapsed(true);
     }
     activateGroup(state.activeGroup, true);
@@ -2535,7 +2478,7 @@
     updateDrawTargetNote();
     if (currentPlantingKind() === 'tree' && (state.tool === 'rect' || state.tool === 'polygon') && state.drawTarget === 'planting') {
       setTool('circle');
-      toast('A tree crown is a circle, so the circle tool is selected.');
+      toast('Tree crown is a circle, so circle tool is selected.');
     }
   }
 
@@ -2707,10 +2650,6 @@
     }
   }
 
-  // --------------------
-  // Evidence panel
-  // --------------------
-
   const METRIC_EXPLANATIONS = {
     canopy: 'Highlighted cells lie under at least one tree or shrub crown in the proposed plan at the analysis year.',
     cooling: 'Highlighted pavement and roof cells are shaded by canopy. The heat layer is strongest red where no shade reaches the surface and fades as shade increases.',
@@ -2744,7 +2683,7 @@
     const year0 = result.budget.snapshots[0];
     const count = newPlantingCount();
     const change = (value, increment, unit) => (value === 0 ? 'no change yet' : signed(value, increment, unit));
-    // Each headline carries the tier the engine assigns to its method and the direction of its comparison.
+    // Each headline carries engine-assigned method tier and comparison direction.
     const tier = (method, reading) => result.meta.methods[method] + '. ' + reading;
     const shareChange = change(delta.canopyPctBenefitPoints, 0.1, 'percentage points');
     const scsReduction = delta.scsRunoffVolumeReductionM3;
@@ -3054,16 +2993,12 @@
     }
   }
 
-  // The guide folds the plan notes for its comparison step and opens them once at its Inspect step.
+  // Guide folds plan notes for compare, opens at Inspect.
   function setNotesOpen(open) {
     state.notesOpen = open;
     const notes = $('warningStrip').querySelector('details');
     if (notes) notes.open = open;
   }
-
-  // --------------------
-  // Exports, print, compare, and theme
-  // --------------------
 
   function fileSafeName() {
     const cleaned = (state.project.projectName || 'leaf-city-plan').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -3211,7 +3146,7 @@
     try {
       localStorage.setItem(STORAGE_THEME, state.theme);
     } catch (error) {
-      // The theme still applies for this session when storage is unavailable.
+      // Theme still applies this session when storage is unavailable.
     }
     renderMap();
   }
@@ -3235,10 +3170,6 @@
     if (typeof media.addEventListener === 'function') media.addEventListener('change', onChange);
     else if (typeof media.addListener === 'function') media.addListener(onChange);
   }
-
-  // --------------------
-  // Judge demo guide
-  // --------------------
 
   function openMethods() {
     const first = document.querySelector('.evidence-panel .methods');
@@ -3268,8 +3199,8 @@
     {
       title: 'Plant',
       body: [
-        'One action adds the whole proposed plan, eight large canopy trees, four small trees, a shrub mass, a native meadow where asphalt is now, and three pollinator beds.',
-        'Choose Apply plan to test it. Every result on the page updates at once.',
+        'One action adds the proposed plan: eight large canopy trees, four small trees, shrub mass, native meadow where asphalt is now, three pollinator beds.',
+        'Choose Apply plan to test it. Every result updates at once.',
       ],
       enter: () => {
         state.highlightedMetric = null;
@@ -3279,15 +3210,15 @@
     {
       title: 'Compare',
       body: [
-        'The bars pair each existing value with its proposed value at the analysis year. Beside the year selector in Plan settings, planting day is compared with the analysis year.',
-        'Compare mode mutes everything that stays the same, so new canopy and converted pavement stand out.',
+        'Bars pair each existing value with proposed value at analysis year. Beside year selector, planting day is compared with analysis year.',
+        'Compare mode mutes what stays same, so new canopy and converted pavement stand out.',
       ],
       enter: () => {
         setCompare(true);
         setNotesOpen(false);
         $('compareSection').scrollIntoView({ block: 'nearest' });
         $('yearComparison').scrollIntoView({ block: 'nearest' });
-        // The bars take the panel below the impact cards and never scroll the cards out of it.
+        // Bars take panel below impact cards, never scrolling cards out.
         const panel = $('evidencePanel');
         const lift = $('impactCards').getBoundingClientRect().top - panel.getBoundingClientRect().top;
         if (lift < 0) panel.scrollTop += lift;
@@ -3296,8 +3227,8 @@
     {
       title: 'Inspect',
       body: [
-        'Every number can be traced to a place. Choosing an impact card highlights the map cells behind it.',
-        'Canopy cells are highlighted now. Choose Surface cooling or Combined runoff to see other cells.',
+        'Every number traces to a place. Choosing impact card highlights map cells behind it.',
+        'Canopy cells highlighted now. Choose Surface cooling or Combined runoff for other cells.',
       ],
       enter: () => {
         state.highlightedMetric = 'canopy';
@@ -3309,7 +3240,7 @@
     {
       title: 'Methods',
       body: [
-        'Each method is labeled as a published equation, a source-calibrated estimate, or a planning assumption, with its source and what it leaves out.',
+        'Each method labeled published equation, source-calibrated estimate, or planning assumption, with source and exclusions.',
         'The Methods section at the bottom of the evidence panel is open now.',
       ],
       enter: openMethods,
@@ -3317,8 +3248,8 @@
     {
       title: 'Export',
       body: [
-        'The plan can leave the tool as a metrics table, a plantings table, a Markdown report, a project file, or a printable page.',
-        'The export menu is open. Nothing is sent anywhere, because every file is written on this device.',
+        'Plan exports as metrics table, plantings table, Markdown report, project file, or printable page.',
+        'Export menu is open. Nothing sent anywhere; every file written on this device.',
       ],
       enter: () => openExports(),
     },
@@ -3380,7 +3311,7 @@
     renderMap();
   }
 
-  // Focus follows the guide for keyboard users, so its main action takes focus after each guide action.
+  // Focus follows guide, main action takes focus after each step.
   function focusGuideAction() {
     const target = ['applyPlanBtn', 'guideFinishBtn', 'guideNextBtn'].map((id) => $(id)).find((node) => !node.hidden);
     if (target) target.focus();
@@ -3405,10 +3336,6 @@
     guide = false;
     $('guidePanel').hidden = true;
   }
-
-  // --------------------
-  // Rendering everything and starting the app
-  // --------------------
 
   let refreshOverrides = () => {};
 
@@ -3502,7 +3429,7 @@
     if (!('serviceWorker' in navigator) || !/^https?:$/.test(window.location.protocol)) return;
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {
-        // Offline caching is an enhancement. The app still runs from any static host.
+        // Offline caching is an enhancement. App runs from any static host.
       });
     });
   }

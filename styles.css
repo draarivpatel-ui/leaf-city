@@ -1,4 +1,4 @@
-/* Leaf City styles. Themes, layout, controls, responsive behavior, motion, and print. */
+/* Leaf City styles. Themes, layout, controls, responsive, motion, print. */
 
 :root {
   color-scheme: light;
@@ -431,7 +431,7 @@ select[aria-invalid="true"] {
   font-size: 13px;
 }
 
-/* Header and layout */
+/* Header/layout */
 
 .app-header {
   position: sticky;
@@ -809,7 +809,7 @@ select[aria-invalid="true"] {
   color: var(--muted);
 }
 
-/* The tier and comparison direction that qualify the headline number. It sits inside the card label. */
+/* Tier and comparison direction qualifying headline number, inside card label. */
 .impact-note {
   display: block;
   font-size: 12px;
@@ -928,7 +928,7 @@ th.num {
   text-align: left;
 }
 
-/* Month labels and hatch stripes share one ink that holds 4.5 to 1 on the meadow fill in both themes. */
+/* Month labels and hatch stripes share one ink holding 4.5:1 on meadow fill in both themes. */
 .bloom-table .bloom-on {
   background: var(--meadow);
   background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--bloom-ink) 2px 3px);
@@ -1107,7 +1107,7 @@ dialog h2 {
   border-left-color: var(--warning);
 }
 
-/* Sits at the top of the map, under the toolbar, so it never covers a map tool. */
+/* Sits at top of map under toolbar, never covering map tool. */
 .validation-region {
   position: absolute;
   top: 8px;
@@ -1254,7 +1254,7 @@ dialog h2 {
   }
 }
 
-/* Responsive layouts */
+/* Responsive */
 
 @media (max-width: 1179px) {
   :root {

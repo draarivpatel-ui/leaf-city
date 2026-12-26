@@ -181,6 +181,13 @@
     </aside>
 
     <section class="map-workspace" aria-label="Site map">
+      <div id="sample" hidden>
+        <div class="button-row">
+          <strong id="sampleTitle"></strong>
+          <button id="sampleToggle" type="button" class="btn btn-primary">Show existing</button>
+        </div>
+        <div id="sampleStats" aria-live="polite"></div>
+      </div>
       <div id="mapToolbar" class="map-toolbar" role="toolbar" aria-label="Map tools">
         <button id="toolSelect" class="btn btn-tool" type="button" aria-pressed="true" data-tool="select">Select</button>
         <button id="toolMeasure" class="btn btn-tool" type="button" aria-pressed="false" data-tool="measure">Measure</button>

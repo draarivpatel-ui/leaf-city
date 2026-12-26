@@ -345,12 +345,45 @@ async function main() {
     check('no horizontal overflow at 1440 px', (await overflow()) <= 0);
     check('all six impact cards hold a value', await evaluate(() => Array.from(document.querySelectorAll('#impactCards .impact-value')).every((node) => node.textContent !== 'not applicable' && node.textContent.length > 0)));
     check('bloom calendar and budget table render', await evaluate(() => document.querySelectorAll('#bloomCalendar td.bloom-on').length > 0 && document.querySelectorAll('#budgetTable tr').length >= 7));
-    await shot('01-desktop-baseline');
+    check('the title stands alone without a tagline', await evaluate(() => {
+      const title = document.querySelector('header > h1');
+      return title?.innerText.trim() === 'Leaf City' && title.nextElementSibling?.id === 'headerMenuBtn' &&
+        !document.querySelector('header p, header .tagline');
+    }));
+    const stats = () => evaluate(() => Array.from(document.querySelectorAll('#sampleStats strong'), node => node.textContent));
+    const expected = ['129.5 → 1,689.9 m²', '1,550 → 1,250 m²', '124.9 → 97.4 m³', '0.03 → 5.45 °C', '48.5 → 95.5', '2 → 12'];
+    const landing = await stats();
+    const visibleSample = () => evaluate(() => {
+      const box = document.getElementById('sample').getBoundingClientRect();
+      return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth;
+    });
+    check('the first render shows all six existing and proposed values above the fold', await visibleSample() && landing.join('|') === expected.join('|'), landing.join(', '));
+    const proposedCount = () => evaluate(() => document.querySelectorAll('#objectSelect option[value^="planting:demo-"]:not([value^="planting:demo-existing"])').length);
+    check('the landing map and impact cards have all 17 proposals and a live gain', await proposedCount() === 17 && canopy === '+1,560.4 m²' &&
+      (await text('#cardCoolingValue')).includes('5.45 °C') && (await text('#cardBiodiversityDetail')).includes('48.5 -> 95.5') &&
+      !(await text('#impactCards')).includes('no change yet') && (await text('#sampleToggle')) === 'Show existing', canopy);
+    await shot('01-desktop-applied');
+    await setViewport(360, 740);
+    check('the sample comparison, toggle and map fit on a phone', await visibleSample() && await overflow() <= 0 &&
+      await evaluate(() => document.getElementById('mapStage').getBoundingClientRect().bottom <= document.getElementById('leftRail').getBoundingClientRect().top + 1));
+    await shot('01b-phone-applied');
+    await setViewport(1440, 800);
+    check('all six results fit above the fold on a short desktop', await visibleSample());
+    await clickSelector('#sampleToggle');
+    check('Show existing restores only the original three trees in one click', await proposedCount() === 0 && await optionCount() === 7 &&
+      await text('#cardCanopyValue') === 'no change yet' && await text('#sampleToggle') === 'Apply plan' && (await stats())[0] === '129.5 m²');
+    await clickSelector('#sampleToggle');
+    check('Apply plan restores the full landing comparison in one click', await proposedCount() === 17 &&
+      (await stats()).join('|') === expected.join('|') && await text('#cardCanopyValue') === canopy);
+    await setViewport(1440, 900);
 
     // Guided demo, which must reach the comparison within four clicks
     await clickSelector('#judgeDemoBtn');
     check('Judge demo opens the six step guide', await evaluate(() => !document.getElementById('guidePanel').hidden && document.getElementById('guideStepLabel').textContent === 'Step 1 of 6'));
+    check('the finished sample starts the guide at the baseline without prompting', await proposedCount() === 0 &&
+      await evaluate(() => !document.getElementById('confirmDialog').open && document.getElementById('sample').hidden));
     await clickSelector('#guideNextBtn');
+    check('the planting step offers Apply plan before advancing', await evaluate(() => document.getElementById('guideNextBtn').hidden && !document.getElementById('applyPlanBtn').hidden));
     const beforePlan = await text('#cardCanopyValue');
     await clickSelector('#applyPlanBtn');
     const afterPlan = await waitFor(() => text('#cardCanopyValue'), (value) => value !== beforePlan, 'the proposed plan to change canopy');
@@ -465,6 +498,7 @@ async function main() {
     await key('z', 2);
     await waitFor(optionCount, (count) => count === objectsAfterDraw, 'undo to restore the shape');
     check('Ctrl+Z restores the deleted shape', (await optionCount()) === objectsAfterDraw);
+    check('the sample switch cannot replace an edited plan', await evaluate(() => document.getElementById('sampleToggle').hidden));
     await shot('03-desktop-edited');
 
     // Exact typed coordinates are stored as whole millimeters. The tree moves to open turf, since a trunk
@@ -482,6 +516,11 @@ async function main() {
     // Units, theme, and a custom species
     await setSelect('#displayUnits', 'imperial');
     check('imperial units reach the cards and the unit notes', (await waitFor(() => text('#cardCanopyValue'), (value) => value.includes('ft²'), 'imperial canopy')).includes('ft²') && (await evaluate(() => Array.from(document.querySelectorAll('.unit-note')).some((node) => node.textContent === 'ft'))));
+    const imperial = await stats();
+    const cooling = E.computeAll(typedTree).proposed.microclimate.surfaceCoolingMeanC;
+    check('the comparison follows edited units and converts cooling as a temperature difference',
+      imperial[0].endsWith(' ft²') && imperial[2].endsWith(' ft³') && imperial[3].endsWith(' → ' + grouped(cooling * 1.8, 0.01) + ' °F') &&
+      (await text('#cardCoolingValue')) === grouped(cooling * 1.8, 0.01) + ' °F cooler', imperial.join(', '));
     await setSelect('#displayUnits', 'metric');
     await clickSelector('#themeBtn');
     check('theme button switches the theme', await waitFor(() => evaluate(() => document.documentElement.getAttribute('data-theme') + ' ' + localStorage.getItem('leaf-city-theme-v1')), (value) => value === 'light light', 'light theme'));
@@ -577,7 +616,7 @@ async function main() {
     check('the autosaved plan is restored after a reload', Boolean(await waitFor(() => text('#coordinateHint'), (value) => value && value.includes('Restored'), 'the restore message')));
 
     // Offline reload through the service worker
-    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.some((key) => key.startsWith('leaf-city-shell-')) && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
+    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v6') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
     ignoreNetwork = true;
     await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sid);
     await cdp.send('Page.reload', {}, sid);

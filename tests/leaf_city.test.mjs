@@ -1690,7 +1690,7 @@ test('80. Runtime sources offline, no em/en dashes, service worker caches only s
   assert.equal(worker.includes('fetch(request'), true);
   assert.equal(/fetch\((?!request\b)/.test(worker), false, 'service worker fetch must reuse the request');
   assert.equal(/https?:\/\//.test(worker), false);
-  assert.match(worker, /'leaf-city-shell-v5'/);
+  assert.match(worker, /'leaf-city-shell-v6'/);
   assert.match(worker, /'leaf-city-shell-'/);
   assert.match(worker, /\.startsWith\(/);
   assert.match(worker, /'\.\/index\.html'/);
@@ -1715,7 +1715,7 @@ test('80. Runtime sources offline, no em/en dashes, service worker caches only s
   // Size rule: total source below 500 KB over listed build files. README and browser script excluded.
   const buildFiles = ['index.html', 'styles.css', 'sw.js', 'src/app.js', 'src/canopy_engine.js', 'tests/leaf_city.test.mjs'];
   const source = buildFiles.reduce((sum, name) => sum + statSync(new URL(name, root)).size, 0);
-  assert.ok(source < 500 * 1000, 'total source size ' + source + ' is not below 500 KB');
+  assert.ok(source < 495000, 'total source size ' + source + ' is not below 495 KB');
 });
 
 test('roof conversion, footprint change, planting surface conflict warnings explicit', () => {
@@ -2042,4 +2042,22 @@ test('87. MIT LICENSE file exists and the README references it', () => {
   assert.ok(license.includes('MIT License') && license.includes('Permission is hereby granted'));
   const readme = readFileSync(new URL('README.md', root), 'utf8');
   assert.ok(readme.includes('LICENSE') && readme.includes('Every headline metric card carries'));
+});
+
+test('First visit uses the complete sample and a standalone title', () => {
+  assert.match(pageSource('src/app.js'), /if \(!restored\) state.project = E.validateProject\(E.createDemoProject\(\)\)/);
+  assert.match(pageSource('index.html'), /<h1[^>]*>Leaf City<\/h1>\s*<button/);
+  const project = E.createDemoProject();
+  assert.equal(E.demoState(project), 'proposed');
+  assert.equal(project.plantings.filter(p => p.phase === 'proposed').length, 17);
+});
+
+test('Sample switching recognizes both saved states and excludes edits', () => {
+  for (const includeProposed of [false, true]) {
+    const project = E.parseProject(E.serializeProject(E.createDemoProject({ includeProposed })));
+    assert.equal(E.demoState(project), includeProposed ? 'proposed' : 'existing');
+    project.settings.analysisYear = 10;
+    assert.equal(E.demoState(project), null);
+  }
+  assert.equal(E.demoState(E.createInitialState()), null);
 });

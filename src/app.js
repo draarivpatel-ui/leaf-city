@@ -162,8 +162,8 @@
   }
 
   function fmtTemp(celsius) {
-    const shown = isImperial() ? U.celsiusToFahrenheit(celsius) : celsius;
-    return num(shown, Math.abs(shown) < 1 ? 0.01 : 0.1) + (isImperial() ? ' °F' : ' °C');
+    const shown = isImperial() ? celsius * 1.8 : celsius;
+    return num(shown, 0.01) + (isImperial() ? ' °F' : ' °C');
   }
 
   function fmtArea(m2) {
@@ -2709,8 +2709,8 @@
       },
       biodiversity: {
         note: tier('biodiversity', 'An index of habitat influence at the selected analysis year'),
-        value: num(plan.biodiversity.score, 1) + ' of 100',
-        detail: num(base.biodiversity.score, 1) + ' -> ' + num(plan.biodiversity.score, 1) + ' (' + change(delta.biodiversityScoreBenefit, 1, 'points') + '), ' + plan.biodiversity.richness + ' species',
+        value: num(plan.biodiversity.score, 0.1) + ' of 100',
+        detail: num(base.biodiversity.score, 0.1) + ' -> ' + num(plan.biodiversity.score, 0.1) + ' (' + change(delta.biodiversityScoreBenefit, 0.1, 'points') + '), ' + plan.biodiversity.richness + ' species',
       },
       water: {
         note: tier('budget', 'Leaf on growing season planning water budget'),
@@ -2762,7 +2762,7 @@
       { label: 'Water use per day', before: result.baseline.evapotranspiration.litersDay, after: result.proposed.evapotranspiration.litersDay, text: fmtVolume },
       { label: 'Runoff volume', before: result.baseline.stormwater.combinedRunoffVolumeM3, after: result.proposed.stormwater.combinedRunoffVolumeM3, text: fmtRunoff },
       { label: 'Peak flow', before: result.baseline.stormwater.rationalPeakFlowM3s, after: result.proposed.stormwater.rationalPeakFlowM3s, text: fmtFlow },
-      { label: 'Biodiversity', before: result.baseline.biodiversity.score, after: result.proposed.biodiversity.score, text: (value) => num(value, 1) },
+      { label: 'Biodiversity', before: result.baseline.biodiversity.score, after: result.proposed.biodiversity.score, text: (value) => num(value, 0.1) },
     ];
     if (result.proposed.microclimate.targetHardscapeAreaM2 > 0) {
       rows.splice(2, 0, { label: 'Surface cooling', before: result.baseline.microclimate.surfaceCoolingMeanC, after: result.proposed.microclimate.surfaceCoolingMeanC, text: fmtTemp });
@@ -2933,7 +2933,7 @@
     table.append(row('Canopy', (held) => held.proposed.canopy.canopyAreaM2, fmtArea));
     if (result.proposed.microclimate.targetHardscapeAreaM2 > 0) table.append(row('Surface cooling', (held) => held.proposed.microclimate.surfaceCoolingMeanC, fmtTemp));
     table.append(row('Combined runoff', (held) => held.proposed.stormwater.combinedRunoffVolumeM3, fmtRunoff));
-    table.append(row('Biodiversity', (held) => held.proposed.biodiversity.score, (value) => num(value, 1)));
+    table.append(row('Biodiversity', (held) => held.proposed.biodiversity.score, (value) => num(value, 0.1)));
     holder.append(el('p', { class: 'hint', text: 'Proposed plan on planting day and at the analysis year.' }), table);
   }
 
@@ -3260,25 +3260,46 @@
     return state.project.plantings.some((planting) => planting.id === 'demo-tree-large-1');
   }
 
-  function isPristineSample() {
-    try {
-      return E.serializeProject(state.project) === E.serializeProject(E.createDemoProject({ includeProposed: false }));
-    } catch (error) {
-      return false;
+  function renderSample() {
+    const result = state.result;
+    $('sample').hidden = guide || !result;
+    if (guide || !result) return;
+    const sample = E.demoState(state.project);
+    $('sampleToggle').hidden = !sample;
+    const applied = sample !== 'existing';
+    $('sampleTitle').textContent = applied
+      ? (sample ? 'Schoolyard, existing' : 'Existing') + ' → year ' + result.meta.analysisYear
+      : 'Existing schoolyard';
+    $('sampleToggle').textContent = applied ? 'Show existing' : 'Apply plan';
+    const stats = $('sampleStats');
+    clear(stats);
+    const imperial = isImperial();
+    const area = imperial ? ' ft²' : ' m²';
+    function metric(label, read, unit = '', convert, step = 0.1) {
+      const value = side => {
+        const n = read(result[side]);
+        return n === null ? 'n/a' : num(imperial && convert ? convert(n) : n, step);
+      };
+      const text = value('baseline') + (applied ? ' → ' + value('proposed') : '') + unit;
+      stats.append(el('div', {}, [label, el('strong', { text })]));
     }
+    metric('Canopy', r => r.canopy.canopyAreaM2, area, U.m2ToSquareFeet);
+    metric('Impervious area', r => r.geometry.imperviousAreaM2, area, U.m2ToSquareFeet);
+    metric('Runoff', r => r.stormwater.combinedRunoffVolumeM3, imperial ? ' ft³' : ' m³', U.m3ToCubicFeet);
+    metric('Surface cooling', r => r.microclimate.targetHardscapeAreaM2 ? r.microclimate.surfaceCoolingMeanC : null,
+      imperial ? ' °F' : ' °C', n => n * 1.8, 0.01);
+    metric('Biodiversity', r => r.biodiversity.score);
+    metric('Species', r => r.biodiversity.richness);
   }
 
   function loadSampleBaseline() {
-    if (isPristineSample()) {
+    if (E.demoState(state.project) === 'existing') {
       fitView();
       return;
     }
-    pushHistory();
-    state.project = E.validateProject(E.createDemoProject({ includeProposed: false }));
     state.selection = null;
-    state.draft = null;
     state.measure = null;
-    afterProjectChange({});
+    commitCandidate(E.createDemoProject({ includeProposed: false }));
     fitView();
   }
 
@@ -3303,9 +3324,11 @@
     clear(body);
     step.body.forEach((text) => body.append(el('p', { text })));
     $('guideBackBtn').hidden = guideStep === 0;
-    $('guideNextBtn').hidden = guideStep === GUIDE_STEPS.length - 1;
+    const needsPlan = guideStep === 1 && !planApplied();
+    $('guideNextBtn').hidden = needsPlan || guideStep === GUIDE_STEPS.length - 1;
     $('guideFinishBtn').hidden = guideStep !== GUIDE_STEPS.length - 1;
-    $('applyPlanBtn').hidden = guideStep !== 1 || planApplied();
+    $('applyPlanBtn').hidden = !needsPlan;
+    if (guideStep === 1 && !needsPlan) body.lastChild.textContent = 'Plan applied. Choose Next to compare.';
     step.enter();
     renderImpactCards();
     renderMap();
@@ -3320,12 +3343,13 @@
   function openGuide() {
     const start = () => {
       guide = true;
+      renderSample();
       $('guidePanel').hidden = false;
       setGuideStep(0);
       focusGuideAction();
       announce('Guided demo opened.');
     };
-    if (!state.project.site.boundary || isPristineSample()) {
+    if (!state.project.site.boundary || E.demoState(state.project)) {
       start();
       return;
     }
@@ -3334,6 +3358,7 @@
 
   function closeGuide() {
     guide = false;
+    renderSample();
     $('guidePanel').hidden = true;
   }
 
@@ -3367,6 +3392,7 @@
   }
 
   function renderAll() {
+    renderSample();
     syncRail();
     syncPlantingControls();
     renderObjectSelect();
@@ -3397,6 +3423,10 @@
   }
 
   function wireHeader() {
+    $('sampleToggle').addEventListener('click', () => {
+      const sample = E.demoState(state.project);
+      if (sample) commitCandidate(E.createDemoProject({ includeProposed: sample === 'existing' }));
+    });
     $('judgeDemoBtn').addEventListener('click', openGuide);
     $('compareBtn').addEventListener('click', () => setCompare(!state.compare));
     $('exportBtn').addEventListener('click', openExports);
@@ -3444,11 +3474,11 @@
     wireHeader();
     restoreTheme();
     const restored = restoreSavedProject();
-    if (!restored) state.project = E.validateProject(E.createDemoProject({ includeProposed: false }));
+    if (!restored) state.project = E.validateProject(E.createDemoProject());
     applyLayout();
     state.startupNote = restored
       ? 'Restored the plan saved in this browser. Choose Show me for a guided tour.'
-      : 'Sample schoolyard loaded. Choose Show me for a guided tour, or New project to start fresh.';
+      : 'Choose Show me for a guided tour, or New project to start fresh.';
     recompute();
     renderAll();
     registerServiceWorker();

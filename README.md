@@ -12,7 +12,8 @@ It has no framework, no build step, no package, no font download, and no network
 
 - Double click `index.html`, or serve the folder with any static server, for example `python3 -m http.server`.
 - Offline reload, autosave, and the reference image loader need `http://localhost` or `https`. Opening the file directly still runs every calculation and export.
-- On the first visit Leaf City loads a fictional sample schoolyard. Choose **Show me** for a six step guide, which reaches the before and after comparison in three clicks.
+- On the first visit, Leaf City v6 opens the fictional schoolyard with all 17 proposed plantings in place. The summary above the map compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
+- **Show me** starts the six-step guide at the original site. Choose **Next**, then **Apply plan** to reach Compare. The comparison updates with your edits, and the sample switch disappears to protect your work. The guide asks before replacing edits, and the next visit restores your saved project.
 
 ## What you can do
 
@@ -67,13 +68,13 @@ The Methods section in the app states each source and what the model leaves out.
 
 ## Verify the build
 
-Run the unit and engine tests with Node (`130/130` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `490,977` bytes (`9,023` bytes headroom under the 500,000 byte cap).
+Run the unit and engine tests with Node (`132/132` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `494,754` bytes (`5,246` bytes headroom under the 500,000 byte cap).
 
 ```sh
 node --test tests/leaf_city.test.mjs
 ```
 
-Run the browser verification (`102/102` passing). It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, completes the guide with the keyboard alone, checks that the console stays clean, and deletes its temporary files. It also checks every analysis year, typed coordinates and site sizes, every override key, the card labels, text contrast in both themes, and placement by keyboard alone against the engine, and it prints on US Letter. It also keeps the four key numbers on screen after `Apply plan` at 1440 by 800 and by 900, folds the plan notes behind their summary line, and places a refusal message below the map tools, where it can be dismissed.
+Run the browser verification (`113/113` passing). It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, completes the guide with the keyboard alone, checks that the console stays clean, and deletes its temporary files. It checks the first view on desktop and phone, both directions of the sample switch, every analysis year, typed coordinates and site sizes, every override key, the card labels, text contrast in both themes, and placement by keyboard alone against the engine, and it prints on US Letter. It also keeps the four key numbers on screen after `Apply plan` at 1440 by 800 and by 900, folds the plan notes behind their summary line, and places a refusal message below the map tools, where it can be dismissed.
 
 ```sh
 node tests/browser_smoke.mjs
@@ -100,7 +101,7 @@ The engine exports everything the specification requires. It also exports helper
 - `evapotranspirationLitersPerDay`, `latentEnergyKwhDay`, `zoneWaterDemand`, and `computeCostSchedule`.
 - `computeAll` also returns `plantingDetails` and a per scenario `cells` raster, which the map uses to draw surfaces, heat, stormwater, and highlights.
 
-The tests also check the size budget from the specification. The application files and the unit tests together stay below 500 KB uncompressed. The README and the browser verification script are not part of that total.
+The tests also check the size budget from the specification. The application files and the unit tests together stay below 500 KB uncompressed. Documentation and the browser verification script are excluded. The test suite enforces a stricter limit of 495,000 bytes.
 
 ## AI assistance disclosure
 

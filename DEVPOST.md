@@ -8,11 +8,17 @@
 
 Urban planners, teachers, and community groups need to compare what happens when a paved or turf space is planted instead. Existing tools are either too complex for a quick screening or hide the assumptions behind the numbers. Leaf City is an offline planning tool that shows what changes when a paved or turf space is planted instead. Every number is labeled as a published equation, a source-calibrated estimate, or a planning assumption, so users can see exactly how much confidence to place in each result.
 
-## 3-Click Demo Walkthrough
+## Schoolyard demo
 
-1. Click **Show me** in the header. A six-step guided tour opens on the fictional schoolyard plan.
-2. Click **Next** to reach step 2, then click **Apply plan** to add 17 proposed plantings (trees, shrub masses, and pollinator beds) to the baseline site.
-3. The guide lands on **Step 3 of 6** (Compare), where the impact cards update to show baseline vs proposed values for canopy cover, surface cooling, combined runoff, biodiversity, peak flow, and irrigation deficit. The comparison chart draws paired bars for every measure.
+Leaf City v6 opens with all 17 proposed plantings in place on a first visit. The year 5 comparison above the map shows canopy growing from 129.5 to 1,689.9 m², impervious area falling from 1,550 to 1,250 m², and modeled storm runoff falling from 124.9 to 97.4 m³. Estimated surface cooling rises from 0.03 to 5.45 °C. The biodiversity score rises from 48.5 to 95.5, with 12 species in the proposed plan.
+
+Choose **Show existing** to see the original schoolyard, then **Apply plan** to restore the proposal. Saved edits reopen on the next visit.
+
+## Guided walkthrough
+
+1. Click **Show me** to start the six-step guide at the original site with three trees.
+2. Click **Next** to see the planting plan.
+3. Click **Apply plan** to add the trees, shrubs, meadow and pollinator beds. Step 3, Compare, highlights changes on the map and pairs the existing and proposed values in a chart.
 
 From there, the guide walks through Inspect (step 4), Methods (step 5), and Export (step 6). Every file export (metrics CSV, plantings CSV, Markdown report, project JSON, print report) is generated entirely on-device. Nothing is sent to any server.
 
@@ -32,12 +38,12 @@ Stormwater combines the NRCS curve number method (runoff volume) with the Ration
 
 ## AI Disclosure
 
-This project was built with AI assistance. The domain logic, scientific models, validation rules, and test suite were designed and reviewed by a human developer. An AI coding agent was used to help write boilerplate, draft documentation, and run verification loops. All scientific formulas are traced to their cited public sources (FAO 56, USDA NRCS TR-55, FHWA HEC-22, US EPA, Nowak 1996, Hirabayashi 2013, IUPAC Gold Book). No AI-generated content is presented as an authoritative source; every equation label tells the user whether a number comes from a published equation, a source-calibrated estimate, or a planning assumption.
+AI agents helped plan the project before the event and wrote application code, tests and documentation during the event. They also helped review the implementation and run verification checks. All scientific formulas are traced to their cited public sources (FAO 56, USDA NRCS TR-55, FHWA HEC-22, US EPA, Nowak 1996, Hirabayashi 2013, IUPAC Gold Book). No AI-generated content is presented as an authoritative source. Each equation label tells the user whether a number comes from a published equation, a source-calibrated estimate, or a planning assumption.
 
 ## Verified Test Counts
 
-- Unit and integration tests: `node --test tests/leaf_city.test.mjs` (130/130 passing)
-- Browser smoke test: `node tests/browser_smoke.mjs` (102 checks, all passing)
-- Total source size of the 6 counted runtime files: 490,977 bytes (9,023 bytes headroom under 500,000)
+- Unit and integration tests: `node --test tests/leaf_city.test.mjs` (132/132 passing)
+- Browser smoke test: `node tests/browser_smoke.mjs` (113/113 checks passing)
+- Total source size of the six core files including the unit tests: 494,754 bytes (5,246 bytes headroom under 500,000)
 - Zero external dependencies, zero network requests, zero em or en dashes in runtime sources
 - Works fully offline after first load via service worker cache

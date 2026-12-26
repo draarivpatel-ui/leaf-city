@@ -1035,6 +1035,14 @@
     return Math.round(meters * 1000);
   }
 
+  // Only an intact sample may be switched without confirming replacement.
+  function demoState(project) {
+    if (!project.site.boundary) return null;
+    const includeProposed = project.plantings.some((item) => item.phase === 'proposed');
+    if (serializeProject(project) !== serializeProject(createDemoProject({ includeProposed }))) return null;
+    return includeProposed ? 'proposed' : 'existing';
+  }
+
   function demoRect(x, y, w, h) {
     return { type: 'rect', x: mm(x), y: mm(y), w: mm(w), h: mm(h) };
   }
@@ -3366,6 +3374,7 @@
     computeBudget,
     computeAll,
     createDemoProject,
+    demoState,
     serializeProject,
     parseProject,
     stableStringify,

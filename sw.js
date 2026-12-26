@@ -3,7 +3,7 @@
   'use strict';
 
   const CACHE_PREFIX = 'leaf-city-shell-';
-  const CACHE_NAME = 'leaf-city-shell-v5';
+  const CACHE_NAME = 'leaf-city-shell-v6';
   const SHELL_ENTRIES = ['./', './index.html', './styles.css', './src/app.js', './src/canopy_engine.js', './sw.js'];
 
   // Cache keys drop query and hash so versioned and plain URLs share one entry.

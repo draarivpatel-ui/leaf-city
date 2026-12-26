@@ -529,6 +529,30 @@ select[aria-invalid="true"] {
   background: var(--bg);
 }
 
+#sample {
+  padding: 8px 12px 12px;
+  background: var(--surface-2);
+}
+
+#sample .button-row {
+  min-height: 32px;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+#sampleStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  font-size: 12px;
+}
+
+#sampleStats strong {
+  display: block;
+  color: var(--accent-strong);
+  font-size: 14px;
+}
+
 .map-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1302,6 +1326,10 @@ dialog h2 {
 }
 
 @media (max-width: 759px) {
+  #sampleStats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
   .app-header {
     gap: 8px;
     padding: 0 8px;
@@ -1408,7 +1436,7 @@ dialog h2 {
   }
 
   .map-stage {
-    min-height: 320px;
+    min-height: clamp(210px, 100vh - 520px, 320px);
   }
 
   .map-inspector {

@@ -1670,7 +1670,7 @@ test('80. Runtime sources offline, no em/en dashes, service worker caches only s
   assert.equal(worker.includes('fetch(request'), true);
   assert.equal(/fetch\((?!request\b)/.test(worker), false, 'service worker fetch must reuse the request');
   assert.equal(/https?:\/\//.test(worker), false);
-  assert.match(worker, /'leaf-city-shell-v7'/);
+  assert.match(worker, /'leaf-city-shell-v8'/);
   assert.match(worker, /'leaf-city-shell-'/);
   assert.match(worker, /\.startsWith\(/);
   assert.match(worker, /'\.\/index\.html'/);

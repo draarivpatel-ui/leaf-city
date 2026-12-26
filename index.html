@@ -22,7 +22,6 @@
       <button id="themeBtn" class="btn" type="button"><span>Theme</span> <span class="btn-state" id="themeState">Auto</span></button>
     </div>
   </header>
-
   <main class="workspace">
     <aside id="leftRail" class="left-rail" aria-label="Plan tools">
       <div class="sheet-bar">
@@ -75,7 +74,6 @@
             <button id="openProjectBtn" class="btn" type="button">Open project JSON</button>
           </div>
         </section>
-
         <section class="rail-group" id="groupSurfaces" role="tabpanel" aria-labelledby="tabSurfaces" hidden>
           <h2>Surfaces</h2>
           <fieldset class="field"><legend>Surface phase</legend>
@@ -86,7 +84,6 @@
           <p class="hint">Draw with rectangle, circle, or polygon tool. Later surfaces override earlier ones.</p>
           <div class="button-row"><button id="drawSurfaceBtn" class="btn btn-primary" type="button">Draw surface</button></div>
         </section>
-
         <section class="rail-group" id="groupPlants" role="tabpanel" aria-labelledby="tabPlants" hidden>
           <h2>Plants</h2>
           <fieldset class="field"><legend>Planting kind</legend>
@@ -119,7 +116,6 @@
             <div id="customSpeciesList" class="chip-list"></div>
           </details>
         </section>
-
         <section class="rail-group" id="groupClimate" role="tabpanel" aria-labelledby="tabClimate" hidden>
           <h2>Climate and storm</h2>
           <div class="field"><label for="climatePreset">Climate preset</label><select id="climatePreset"><option value="hot-humid">Hot humid</option><option value="hot-dry">Hot dry</option><option value="mild-humid">Mild humid</option><option value="cool-bright">Cool bright</option><option value="custom">Custom</option></select></div>
@@ -148,7 +144,6 @@
           </div>
           <div class="field"><label for="stormDuration">Duration, consistency check only</label><input id="stormDuration" type="number" min="0.1" step="0.5"><span class="unit-note">hours</span></div>
         </section>
-
         <section class="rail-group" id="groupSettings" role="tabpanel" aria-labelledby="tabSettings" hidden>
           <h2>Plan settings</h2>
           <div class="field"><label for="analysisYear">Analysis year, an established growth scenario</label><select id="analysisYear"><option value="0">0, planting day</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5" selected>5</option><option value="10">10</option></select></div>
@@ -179,7 +174,6 @@
         </section>
       </div>
     </aside>
-
     <section class="map-workspace" aria-label="Site map">
       <div id="sample" hidden>
         <div class="button-row">
@@ -238,7 +232,6 @@
         <p class="hint" id="hoverInfo"></p>
       </div>
     </section>
-
     <aside id="evidencePanel" class="evidence-panel" aria-label="Evidence">
       <div id="warningStrip" class="warning-strip" role="status" hidden></div>
       <section class="evidence-section" aria-labelledby="impactHeading">
@@ -286,9 +279,7 @@
       </section>
     </aside>
   </main>
-
   <div id="metricsLiveRegion" class="visually-hidden" aria-live="polite"></div>
-
   <dialog id="exportMenu" class="menu-dialog" aria-labelledby="exportHeading">
     <h2 id="exportHeading">Export</h2>
     <p class="hint">Every file generated on this device. Nothing sent anywhere.</p>
@@ -302,7 +293,6 @@
     <p class="hint" id="exportImageNotice" hidden>Project stores image calibration. Reselect local image after importing on another device.</p>
     <button id="exportCloseBtn" class="btn btn-quiet" type="button">Close</button>
   </dialog>
-
   <dialog id="confirmDialog" class="menu-dialog" aria-labelledby="confirmHeading">
     <h2 id="confirmHeading">Confirm</h2>
     <p id="confirmMessage"></p>
@@ -311,7 +301,6 @@
       <button id="confirmCancelBtn" class="btn" type="button">Cancel</button>
     </div>
   </dialog>
-
   <dialog id="speciesDialog" class="menu-dialog species-dialog" aria-labelledby="speciesHeading">
     <h2 id="speciesHeading">Custom species</h2>
     <p class="hint">Numeric fields are transparent planning defaults. Blank care fields use layer default.</p>
@@ -332,7 +321,6 @@
       <button id="deleteSpeciesBtn" class="btn" type="button" hidden>Delete</button>
     </div>
   </dialog>
-
   <aside id="guidePanel" class="guide-panel" aria-labelledby="guideTitle" hidden>
     <p class="guide-step" id="guideStepLabel">Step 1 of 6</p>
     <h2 id="guideTitle">Baseline</h2>
@@ -345,7 +333,6 @@
       <button id="guideCloseBtn" class="btn btn-quiet" type="button">Close guide</button>
     </div>
   </aside>
-
   <section id="printReport" class="print-report" aria-hidden="true"></section>
   <input type="file" id="projectFileInput" accept="application/json,.json" hidden>
 </body>

@@ -1,6 +1,5 @@
 (function () {
   'use strict';
-
   const E = globalThis.LeafCityEngine;
   const STORAGE_PROJECT = 'leaf-city-project-v1';
   const STORAGE_THEME = 'leaf-city-theme-v1';
@@ -22,24 +21,21 @@
     concrete: 'Concrete', pavers: 'Pavers', 'turf-good': 'Turf, good condition', 'turf-fair': 'Turf, fair condition',
     'turf-poor': 'Turf, poor condition', 'bare-compacted': 'Compacted bare ground',
   };
+  const SHORT_SURFACE = { 'roof-dark': 'Building', 'roof-light': 'Building', 'roof-generic': 'Building', asphalt: 'Play court', concrete: 'Walk', pavers: 'Pavers', 'turf-good': 'Lawn', 'turf-fair': 'Lawn', 'turf-poor': 'Lawn', 'bare-compacted': 'Mulch', 'open-space-good': 'Courtyard', 'brush-good': 'Meadow', meadow: 'Meadow' };
   const LAYER_LABELS = { 'canopy-tree': 'Canopy tree', 'small-tree': 'Small tree', shrub: 'Shrub', 'forb-grass-bed': 'Forb or grass bed' };
-
   const $ = (id) => document.getElementById(id);
-
   function el(tag, attrs, children) {
     const node = document.createElement(tag);
     if (attrs) applyAttributes(node, attrs);
     if (children) children.forEach((child) => node.append(child));
     return node;
   }
-
   function svgEl(tag, attrs, children) {
     const node = document.createElementNS(SVG_NS, tag);
     if (attrs) applyAttributes(node, attrs);
     if (children) children.forEach((child) => node.append(child));
     return node;
   }
-
   function applyAttributes(node, attrs) {
     for (const key of Object.keys(attrs)) {
       const value = attrs[key];
@@ -51,26 +47,21 @@
       else node.setAttribute(key, String(value));
     }
   }
-
   function clear(node) {
     while (node.firstChild) node.removeChild(node.firstChild);
   }
-
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
   }
-
   function getPath(object, path) {
     return path.split('.').reduce((held, key) => (held === null || held === undefined ? undefined : held[key]), object);
   }
-
   function setPath(object, path, value) {
     const keys = path.split('.');
     let held = object;
     for (let i = 0; i < keys.length - 1; i += 1) held = held[keys[i]];
     held[keys[keys.length - 1]] = value;
   }
-
   const state = {
     project: E.createInitialState(),
     result: null,
@@ -99,16 +90,12 @@
   };
   let colorCache = {};
   let guide = null;
-
   const isImperial = () => state.project.site.displayUnits === 'imperial';
-
   function cssColor(name) {
     if (!(name in colorCache)) colorCache[name] = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     return colorCache[name];
   }
-
   const imperialRound = (value, increment) => Number(E.formatNumber(value, increment));
-
   // Folded to millionth of mm first, exact tie like 0.5005 m rounds half from zero.
   const LENGTH = {
     show: (mm) => (isImperial() ? imperialRound(U.mmToFeet(mm), 0.01) : Number(E.formatNumber(mm / 1000, 0.001))),
@@ -140,55 +127,44 @@
     parse: (value) => (isImperial() ? U.mphToMps(value) : value),
     unit: () => (isImperial() ? 'mph' : 'm/s'),
   };
-
   function num(value, increment) {
     const parts = String(E.formatNumber(value, increment)).split('.');
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return parts.join('.');
   }
-
   function fmtVolume(liters) {
     return isImperial() ? num(U.litersToGallons(liters), 1) + ' gal' : num(liters, 1) + ' L';
   }
-
   function fmtRunoff(m3) {
     return isImperial() ? num(U.m3ToCubicFeet(m3), 0.1) + ' ft³' : num(m3, 0.001) + ' m³';
   }
-
   function fmtFlow(m3s) {
     return isImperial() ? num(U.m3ToCubicFeet(m3s), 0.001) + ' ft³/s' : num(m3s, 0.001) + ' m³/s';
   }
-
   function fmtTemp(celsius) {
     const shown = isImperial() ? celsius * 1.8 : celsius;
     return num(shown, 0.01) + (isImperial() ? ' °F' : ' °C');
   }
-
   function fmtArea(m2) {
     return isImperial() ? num(U.m2ToSquareFeet(m2), 0.1) + ' ft²' : num(m2, 0.1) + ' m²';
   }
-
   function fmtLength(mm) {
     return num(LENGTH.show(mm), isImperial() ? 0.01 : 0.001) + ' ' + LENGTH.unit();
   }
-
   function fmtPercent(value) {
     return num(value, 0.1) + '%';
   }
-
   function signed(value, increment, unit) {
     if (value === null || value === undefined) return 'not applicable';
     const text = num(Math.abs(value), increment);
     if (text === '0') return '0 ' + unit;
     return (value > 0 ? '+' : '-') + text + ' ' + unit;
   }
-
   // A reduction below zero is an increase, never worded as negative less.
   function reductionText(reduction, percent, format) {
     if (reduction === 0) return 'no change yet';
     return (percent === null ? format(Math.abs(reduction)) : num(Math.abs(percent), 0.1) + '%') + (reduction < 0 ? ' more' : ' less');
   }
-
   function toast(message, kind) {
     const region = $('toastRegion');
     region.hidden = false;
@@ -200,20 +176,17 @@
       if (!region.firstChild) region.hidden = true;
     }, TOAST_MS);
   }
-
   function announce(message) {
     const region = $('metricsLiveRegion');
     region.textContent = '';
     setTimeout(() => { region.textContent = message; }, 30);
   }
-
   function clearValidation() {
     const region = $('validationRegion');
     region.hidden = true;
     clear(region);
     document.querySelectorAll('[aria-invalid="true"]').forEach((node) => node.removeAttribute('aria-invalid'));
   }
-
   function showValidationError(error, control) {
     const region = $('validationRegion');
     clear(region);
@@ -230,7 +203,6 @@
     }
     region.scrollIntoView({ block: 'nearest' });
   }
-
   // Dismissing hides message, leaves field error state. Focus moves to coordinate editor or Select.
   function dismissValidation() {
     const region = $('validationRegion');
@@ -244,7 +216,6 @@
     const next = $('coordinateEditor').hidden ? $('toolSelect') : $('coordinateFields').querySelector('input, textarea');
     if (held && next) next.focus();
   }
-
   function controlForField(field) {
     const exact = FIELD_BINDINGS.find((binding) => binding.errorField === field);
     if (exact) return $(exact.id);
@@ -252,13 +223,11 @@
     if (objectId) return $('objectSelect');
     return null;
   }
-
   function pushHistory() {
     state.undo.push(E.stableStringify(state.project));
     if (state.undo.length > HISTORY_LIMIT) state.undo.shift();
     state.redo.length = 0;
   }
-
   function applyHistory(list, other) {
     const snapshot = list.pop();
     if (!snapshot) return;
@@ -275,7 +244,6 @@
     afterProjectChange({ silent: true });
     toast(list === state.undo ? 'Undid the last change.' : 'Redid the change.');
   }
-
   function commitCandidate(candidate, options) {
     let canonical;
     try {
@@ -290,7 +258,6 @@
     afterProjectChange(options || {});
     return true;
   }
-
   function recompute() {
     state.result = null;
     state.resultYear0 = null;
@@ -300,7 +267,6 @@
       ? state.result
       : E.computeAll(Object.assign(clone(state.project), { settings: Object.assign({}, state.project.settings, { analysisYear: 0 }) }));
   }
-
   function afterProjectChange(options) {
     state.startupNote = null;
     if (state.selection && !findObject(state.selection.kind, state.selection.id)) state.selection = null;
@@ -310,12 +276,10 @@
     scheduleSave();
     renderAll();
   }
-
   function scheduleSave() {
     clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(saveNow, AUTOSAVE_MS);
   }
-
   function saveNow() {
     if (state.project.site.boundary === null) return;
     try {
@@ -327,63 +291,50 @@
       }
     }
   }
-
   function findObject(kind, id) {
     const list = kind === 'surface' ? state.project.surfaces : state.project.plantings;
     return list.find((item) => item.id === id) || null;
   }
-
   function speciesMap() {
     return E.speciesLibrary(state.project);
   }
-
   function plantingLabel(planting) {
     const names = planting.speciesMix.filter((row) => row.share > 0).map((row) => speciesMap()[row.speciesId].commonName);
     const kind = planting.kind === 'tree' ? 'Tree' : planting.kind === 'shrub-mass' ? 'Shrub mass' : 'Bed';
     return kind + ', ' + (names.join(' and ') || 'no species') + ', ' + (planting.phase === 'baseline' ? 'existing' : 'proposed');
   }
-
   function surfaceLabel(surface) {
     return 'Surface, ' + (SURFACE_LABELS[surface.surfaceType] || surface.surfaceType) + ', ' + (surface.phase === 'baseline' ? 'existing' : 'proposed');
   }
-
   function nextSurfaceId() {
     const ids = state.project.surfaces.map((item) => item.id).concat(state.project.plantings.map((item) => item.id));
     return E.nextId(state.project.surfaces.map((item) => item.id), ids, 'surface-');
   }
-
   function nextPlantingId() {
     const ids = state.project.surfaces.map((item) => item.id).concat(state.project.plantings.map((item) => item.id));
     return E.nextId(state.project.plantings.map((item) => item.id), ids, 'plant-');
   }
-
   const view = { scale: 1, ox: 0, oy: 0, width: 0, height: 0, worldW: 40000, worldH: 25000, fitted: false, userAdjusted: false };
-
   function boundarySize() {
     const boundary = state.project.site.boundary;
     if (!boundary) return { w: 40000, h: 25000 };
     const bounds = E.shapeBounds(boundary);
     return { w: Math.max(1, bounds.maxX), h: Math.max(1, bounds.maxY) };
   }
-
   function syncWorld() {
     const size = boundarySize();
     view.worldW = size.w;
     view.worldH = size.h;
   }
-
   function sx(x) {
     return x * view.scale + view.ox;
   }
-
   function sy(y) {
     return (view.worldH - y) * view.scale + view.oy;
   }
-
   function toWorld(px, py) {
     return { x: (px - view.ox) / view.scale, y: view.worldH - (py - view.oy) / view.scale };
   }
-
   function fitView() {
     syncWorld();
     const pad = Math.max(24, Math.min(view.width, view.height) * 0.08);
@@ -393,7 +344,6 @@
     view.fitted = true;
     view.userAdjusted = false;
   }
-
   function zoomAt(factor, px, py) {
     const anchor = toWorld(px, py);
     view.scale = Math.min(4, Math.max(0.002, view.scale * factor));
@@ -401,7 +351,6 @@
     view.oy = py - (view.worldH - anchor.y) * view.scale;
     view.userAdjusted = true;
   }
-
   function resizeMap() {
     const stage = $('mapStage');
     const rect = stage.getBoundingClientRect();
@@ -415,33 +364,27 @@
     canvas.style.height = view.height + 'px';
     if (!view.userAdjusted) fitView();
   }
-
   function snap(value) {
     return snapOn() ? Math.round(value / E.CELL_MM) * E.CELL_MM : Math.round(value);
   }
-
   function snapOn() {
     return $('snapToggle').getAttribute('aria-pressed') === 'true';
   }
-
   function hexRgb(hex) {
     let text = String(hex).trim().replace('#', '');
     if (text.length === 3) text = text.split('').map((char) => char + char).join('');
     const value = parseInt(text, 16);
     return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
   }
-
   function mixRgb(a, b, t) {
     return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
   }
-
   function screenRect(shape) {
     const bounds = E.shapeBounds(shape);
     const left = sx(bounds.minX);
     const top = sy(bounds.maxY);
     return { x: left, y: top, w: sx(bounds.maxX) - left, h: sy(bounds.minY) - top };
   }
-
   function pointInPolygon(points, x, y) {
     let inside = false;
     for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
@@ -452,7 +395,6 @@
     }
     return inside;
   }
-
   function shapeContains(shape, x, y) {
     if (shape.type === 'rect') return x >= shape.x && x <= shape.x + shape.w && y >= shape.y && y <= shape.y + shape.h;
     if (shape.type === 'circle') {
@@ -462,9 +404,7 @@
     }
     return pointInPolygon(shape.points, x, y);
   }
-
   const layerCache = { result: null, theme: '', base: null, heat: null, storm: null, metric: null, highlight: null };
-
   function buildCellLayer(kind) {
     const result = state.result;
     const cells = result.proposed.cells;
@@ -539,9 +479,7 @@
     ctx.putImageData(image, 0, 0);
     return off;
   }
-
   let proposedMaskCache = { result: null, mask: null };
-
   function proposedVegetationMask() {
     if (proposedMaskCache.result === state.result && proposedMaskCache.mask) return proposedMaskCache.mask;
     const cells = state.result.proposed.cells;
@@ -553,7 +491,6 @@
     proposedMaskCache = { result: state.result, mask };
     return mask;
   }
-
   function cellLayers() {
     const theme = document.documentElement.getAttribute('data-theme') || '';
     if (layerCache.result !== state.result || layerCache.theme !== theme || layerCache.compare !== state.compare) {
@@ -572,7 +509,6 @@
     }
     return layerCache;
   }
-
   function fillShape(ctx, shape) {
     if (shape.type === 'rect') {
       const rect = screenRect(shape);
@@ -591,7 +527,6 @@
       ctx.fill();
     }
   }
-
   function strokeShape(ctx, shape) {
     ctx.beginPath();
     if (shape.type === 'rect') {
@@ -608,7 +543,6 @@
     }
     ctx.stroke();
   }
-
   function drawReferenceImage(ctx) {
     const image = state.reference.image;
     const meta = state.project.referenceImage;
@@ -630,29 +564,66 @@
     }
     ctx.restore();
   }
-
   function drawCanopy(ctx) {
     const entries = state.result.proposed.cells.entries;
     entries.forEach((entry) => {
       const proposed = entry.planting.phase === 'proposed';
+      const shape = liveCanopyShape(entry);
       if (entry.kind === 'herb-bed') {
         ctx.fillStyle = cssColor('--map-lowveg');
-        fillShape(ctx, liveCanopyShape(entry));
+        fillShape(ctx, shape);
+        return;
+      }
+      if (shape.type === 'circle' && shape.r * view.scale >= 2) {
+        const cx = sx(shape.cx), cy = sy(shape.cy), r = shape.r * view.scale;
+        let h = 0;
+        for (let i = 0; i < entry.id.length; i++) h = (h * 31 + entry.id.charCodeAt(i)) >>> 0;
+        const row = entry.planting.speciesMix.find((x) => x.share > 0);
+        const sp = row ? E.SPECIES_BY_ID[row.speciesId] : null;
+        const g = !sp ? 3 : sp.habit === 'evergreen' && sp.layer === 'canopy-tree' ? 2 : sp.layer === 'small-tree' || sp.layer === 'shrub' ? 3 : sp.id === 'live-oak' ? 0 : 1;
+        const n = [14, 16, 10, 12][g], d = [0.22, 0.3, 0.52, 0.1][g], f = [3, 5, 5, 2][g];
+        ctx.globalAlpha = 0.15;
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.ellipse(cx + r * 0.12, cy + r * 0.16, r * 0.94, r * 0.9, 0, 0, 6.284);
+        ctx.fill();
+        ctx.globalAlpha = state.compare && !proposed ? 0.55 : 1;
+        ctx.fillStyle = cssColor(proposed ? '--map-canopy-proposed' : '--map-canopy-existing');
+        ctx.beginPath();
+        for (let i = 0; i <= n; i++) {
+          const a = (h % 628) / 100 + (i / n) * 6.284;
+          const rr = r * (1 - d * (0.5 + 0.5 * Math.sin(a * f + (h % 7))));
+          const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 0.12;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(cx - r * 0.2, cy - r * 0.25, r * 0.42, 0, 6.284);
+        ctx.fill();
+        if (proposed && (state.compare || view.scale * 1000 >= 6)) {
+          ctx.globalAlpha = 0.9;
+          ctx.strokeStyle = cssColor('--canopy');
+          ctx.lineWidth = state.compare ? 1.5 : 1;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
         return;
       }
       ctx.globalAlpha = state.compare && !proposed ? 0.55 : 1;
       ctx.fillStyle = cssColor(proposed ? '--map-canopy-proposed' : '--map-canopy-existing');
-      fillShape(ctx, liveCanopyShape(entry));
+      fillShape(ctx, shape);
       if (proposed && (state.compare || view.scale * 1000 >= 6)) {
         ctx.globalAlpha = 0.9;
         ctx.strokeStyle = cssColor('--canopy');
         ctx.lineWidth = state.compare ? 1.5 : 1;
-        strokeShape(ctx, liveCanopyShape(entry));
+        strokeShape(ctx, shape);
       }
       ctx.globalAlpha = 1;
     });
   }
-
   function renderCanvas() {
     const canvas = $('mapCanvas');
     const ctx = canvas.getContext('2d');
@@ -682,11 +653,9 @@
     if (state.highlightedMetric && layers.highlight) ctx.drawImage(layers.highlight, left, top, width, height);
     if (state.layers.canopy) drawCanopy(ctx);
   }
-
   function isSelected(kind, id) {
     return state.selection !== null && state.selection.kind === kind && state.selection.id === id;
   }
-
   function svgShape(shape, attrs) {
     if (shape.type === 'rect') {
       const rect = screenRect(shape);
@@ -697,20 +666,17 @@
     }
     return svgEl('polygon', Object.assign({ points: shape.points.map((point) => sx(point.x) + ',' + sy(point.y)).join(' ') }, attrs));
   }
-
   function shapeCenter(shape) {
     if (shape.type === 'rect') return { x: shape.x + shape.w / 2, y: shape.y + shape.h / 2 };
     if (shape.type === 'circle') return { x: shape.cx, y: shape.cy };
     const bounds = E.shapeBounds(shape);
     return { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 };
   }
-
   function addLabel(svg, x, y, text, attrs) {
     const label = svgEl('text', Object.assign({ x, y, class: 'label', text }, attrs));
     svg.append(label);
     return label;
   }
-
   function addHandles(svg, shape) {
     const points = [];
     if (shape.type === 'rect') {
@@ -724,7 +690,6 @@
       svg.append(svgEl('rect', { x: sx(point.x) - 5, y: sy(point.y) - 5, width: 10, height: 10, class: 'handle' }));
     });
   }
-
   function nativeStatusText(planting) {
     const library = speciesMap();
     const flags = planting.speciesMix.filter((row) => row.share > 0).map((row) => E.isNativeForRegion(library[row.speciesId], state.project.site.regionTag));
@@ -732,7 +697,6 @@
     if (flags.some(Boolean)) return 'partly native';
     return 'introduced';
   }
-
   function scaleBarLength() {
     const raw = (110 / view.scale) * 1.25;
     if (isImperial()) {
@@ -746,7 +710,6 @@
     [1, 2, 5, 10].forEach((multiple) => { if (multiple * pow <= raw) best = multiple * pow; });
     return best;
   }
-
   function renderSvg() {
     const svg = $('mapSvg');
     syncWorld();
@@ -765,13 +728,24 @@
     svg.append(svgShape(boundary, { class: 'shape', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
     const library = speciesMap();
     if (state.layers.surfaces) {
+      const placed = [];
       state.project.surfaces.forEach((surface) => {
         const classes = 'shape' + (surface.phase === 'proposed' ? ' shape-proposed' : '') + (isSelected('surface', surface.id) ? ' shape-selected' : '');
         const shape = liveShape('surface', surface);
         svg.append(svgShape(shape, { class: classes, 'stroke-linejoin': 'round' }));
-        if (showLabels) {
-          const center = shapeCenter(shape);
-          addLabel(svg, sx(center.x), sy(center.y) + 4, SURFACE_LABELS[surface.surfaceType] || surface.surfaceType, { 'text-anchor': 'middle' });
+        if (!state.dragging) {
+          const text = SHORT_SURFACE[surface.surfaceType] || surface.surfaceType;
+          const b = E.shapeBounds(shape);
+          const x0 = sx(b.minX), x1 = sx(b.maxX), y0 = sy(b.maxY), y1 = sy(b.minY);
+          const tw = text.length * 6.6 + 8, th = 17;
+          if (x1 - x0 >= tw && y1 - y0 >= th) {
+            const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 + 4;
+            const rx = cx - tw / 2, ry = cy - th / 2;
+            if (rx >= 0 && ry >= 0 && rx + tw <= view.width && ry + th <= view.height && !placed.some((p) => rx < p[0] + p[2] && rx + tw > p[0] && ry < p[1] + p[3] && ry + th > p[1])) {
+              placed.push([rx, ry, tw, th]);
+              addLabel(svg, cx, cy, text, { 'text-anchor': 'middle', 'font-size': 11 });
+            }
+          }
         }
       });
     }
@@ -823,7 +797,6 @@
       addLabel(svg, state.reference.fit.left, state.reference.fit.top - 6, 'Image for reference only, scale not calibrated', { 'font-size': 11 });
     }
   }
-
   function renderScaleBar(svg) {
     const lengthMm = scaleBarLength();
     const px = lengthMm * view.scale;
@@ -833,25 +806,21 @@
     addLabel(svg, x, y - 10, fmtLength(lengthMm), { 'font-size': 11 });
     $('scaleBarText').textContent = 'Scale bar ' + fmtLength(lengthMm) + ', about 1 to ' + E.formatNumber((1 / view.scale) / (25.4 / 96), 1) + ' on this screen';
   }
-
   function renderNorthArrow(svg) {
     const x = sx(view.worldW) - 18;
     const y = sy(view.worldH) + 26;
     svg.append(svgEl('path', { d: 'M' + x + ' ' + (y - 12) + ' l-5 12 h10 z', class: 'scale-bar', style: 'fill: var(--text)' }));
     addLabel(svg, x, y - 16, 'N', { 'text-anchor': 'middle', 'font-size': 11 });
   }
-
   function translateShape(shape, dx, dy) {
     if (shape.type === 'rect') return { type: 'rect', x: shape.x + dx, y: shape.y + dy, w: shape.w, h: shape.h };
     if (shape.type === 'circle') return { type: 'circle', cx: shape.cx + dx, cy: shape.cy + dy, r: shape.r };
     return { type: 'polygon', points: shape.points.map((point) => ({ x: point.x + dx, y: point.y + dy })) };
   }
-
   function liveShape(kind, object) {
     if (state.dragging && state.dragging.kind === kind && state.dragging.id === object.id) return state.dragging.shape;
     return object.shape;
   }
-
   function liveCanopyShape(entry) {
     const drag = state.dragging;
     if (!drag || drag.kind !== 'planting' || drag.id !== entry.id) return entry.vegetationShape;
@@ -859,7 +828,6 @@
     const base = entry.planting.shape.r || 1;
     return { type: 'circle', cx: drag.shape.cx, cy: drag.shape.cy, r: Math.max(0, Math.round((entry.vegetationShape.r * drag.shape.r) / base)) };
   }
-
   function draftShape() {
     const draft = state.draft;
     if (!draft) return null;
@@ -871,7 +839,6 @@
     }
     return { type: 'polygon', points: draft.points.map((point) => ({ x: point.x, y: point.y })) };
   }
-
   function shapeAreaMm2(shape) {
     if (shape.type === 'rect') return shape.w * shape.h;
     if (shape.type === 'circle') return Math.PI * shape.r * shape.r;
@@ -882,7 +849,6 @@
     });
     return Math.abs(twice) / 2;
   }
-
   function shapePerimeterMm(shape) {
     if (shape.type === 'rect') return 2 * (shape.w + shape.h);
     if (shape.type === 'circle') return 2 * Math.PI * shape.r;
@@ -893,13 +859,11 @@
     });
     return total;
   }
-
   function shapeDimensionText(shape) {
     if (shape.type === 'rect') return fmtLength(shape.w) + ' by ' + fmtLength(shape.h) + ', ' + fmtArea(shape.w * shape.h / 1e6);
     if (shape.type === 'circle') return 'Radius ' + fmtLength(shape.r) + ', ' + fmtArea((Math.PI * shape.r * shape.r) / 1e6);
     return fmtLength(shapePerimeterMm(shape)) + ' around, ' + fmtArea(shapeAreaMm2(shape) / 1e6);
   }
-
   function renderDraft(svg) {
     const draft = state.draft;
     if (!draft) return;
@@ -924,13 +888,11 @@
       addLabel(svg, sx(shape.cx), sy(shape.cy) - shape.r * view.scale - 8, shapeDimensionText(shape), { 'text-anchor': 'middle', 'font-size': 11 });
     }
   }
-
   function measureTotalMm(points) {
     let total = 0;
     for (let i = 1; i < points.length; i += 1) total += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
     return total;
   }
-
   function measureText(points) {
     if (points.length < 2) return '';
     let text = fmtLength(measureTotalMm(points));
@@ -940,7 +902,6 @@
     }
     return text;
   }
-
   function renderMeasure(svg) {
     const measure = state.measure;
     if (!measure || measure.points.length === 0) return;
@@ -958,7 +919,6 @@
     const last = points[points.length - 1];
     addLabel(svg, sx(last.x) + 10, sy(last.y) + 18, measureText(points), { 'font-size': 12, 'font-weight': 700 });
   }
-
   function hitTest(world) {
     const project = state.project;
     for (let i = project.plantings.length - 1; i >= 0; i -= 1) {
@@ -971,13 +931,11 @@
     }
     return null;
   }
-
   function liveCanopyShapeById(id) {
     if (!state.result) return null;
     const entry = state.result.proposed.cells.entries.find((item) => item.id === id);
     return entry ? liveCanopyShape(entry) : null;
   }
-
   function hitHandle(point) {
     if (!state.selection) return null;
     const object = findObject(state.selection.kind, state.selection.id);
@@ -998,13 +956,11 @@
     }
     return null;
   }
-
   function startDrag(kind, id, mode, index, world) {
     const object = findObject(kind, id);
     if (!object) return;
     state.dragging = { kind, id, mode, index, start: world, original: clone(object.shape), shape: clone(object.shape) };
   }
-
   function applyDrag(world) {
     const drag = state.dragging;
     const original = drag.original;
@@ -1037,26 +993,21 @@
       drag.shape = { type: 'polygon', points };
     }
   }
-
   function renderMap() {
     renderCanvas();
     renderSvg();
   }
-
   function radioValue(name) {
     const checked = document.querySelector('input[name="' + name + '"]:checked');
     return checked ? checked.value : null;
   }
-
   function currentPlantingKind() {
     return radioValue('plantKind') || 'tree';
   }
-
   function stagePoint(event) {
     const rect = $('mapSvg').getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
-
   function updateDrawTargetNote() {
     const note = $('drawTargetNote');
     let text = '';
@@ -1070,12 +1021,10 @@
     }
     note.textContent = text;
   }
-
   function effectiveDrawTarget() {
     if (!state.project.site.boundary) return 'boundary';
     return state.drawTarget;
   }
-
   function setTool(tool, options) {
     if ((tool === 'rect' || tool === 'polygon') && effectiveDrawTarget() === 'planting' && currentPlantingKind() === 'tree') {
       tool = 'circle';
@@ -1094,7 +1043,6 @@
     renderInspector();
     if (options && options.seed) seedDraft(Boolean(options.focusFields));
   }
-
   // Button-armed tool opens draft at site center. Enter creates. Drag replaces.
   function seedDraft(focusFields) {
     if (state.tool !== 'rect' && state.tool !== 'circle' && state.tool !== 'polygon') return;
@@ -1123,7 +1071,6 @@
       if (first) first.focus();
     }
   }
-
   function cancelDraft() {
     if (!state.draft) return;
     const target = effectiveDrawTarget();
@@ -1134,7 +1081,6 @@
     const button = $(target === 'boundary' ? 'boundaryPolygonBtn' : target === 'planting' ? 'drawPlantingBtn' : 'drawSurfaceBtn');
     if (button.getClientRects().length) button.focus();
   }
-
   function selectObject(kind, id) {
     state.selection = kind && id ? { kind, id } : null;
     if (state.selection && state.tool !== 'select') setTool('select');
@@ -1146,7 +1092,6 @@
       announce('Selected ' + (kind === 'planting' ? plantingLabel(object) : surfaceLabel(object)));
     }
   }
-
   function deleteSelection() {
     if (!state.selection) return;
     const candidate = clone(state.project);
@@ -1158,7 +1103,6 @@
     state.selection = null;
     if (commitCandidate(candidate)) toast('Deleted ' + label + '.');
   }
-
   function cancelAction() {
     const changed = state.draft !== null || state.measure !== null || state.calibrating || state.selection !== null;
     state.draft = null;
@@ -1172,7 +1116,6 @@
       renderMap();
     }
   }
-
   function onPointerDown(event) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const point = stagePoint(event);
@@ -1224,17 +1167,14 @@
       renderInspector();
     }
   }
-
   function polygonDraft() {
     if (!state.draft || state.draft.tool !== 'polygon') state.draft = { tool: 'polygon', points: [] };
     return state.draft;
   }
-
   function measureLine() {
     if (!state.measure) state.measure = { points: [] };
     return state.measure;
   }
-
   function onPointerMove(event) {
     const point = stagePoint(event);
     const world = toWorld(point.x, point.y);
@@ -1262,7 +1202,6 @@
       $('hoverInfo').textContent = hit ? (hit.kind === 'planting' ? plantingLabel(findObject('planting', hit.id)) : surfaceLabel(findObject('surface', hit.id))) : '';
     }
   }
-
   function onPointerUp(event) {
     const drag = state.dragging;
     if (!drag) return;
@@ -1281,7 +1220,6 @@
     }
     endObjectDrag(drag);
   }
-
   function endObjectDrag(drag) {
     const candidate = clone(state.project);
     const list = drag.kind === 'surface' ? candidate.surfaces : candidate.plantings;
@@ -1293,14 +1231,12 @@
     object.shape = clone(drag.shape);
     commitCandidate(candidate);
   }
-
   function onWheel(event) {
     event.preventDefault();
     const point = stagePoint(event);
     zoomAt(event.deltaY < 0 ? 1.2 : 1 / 1.2, point.x, point.y);
     renderMap();
   }
-
   function onDoubleClick(event) {
     if (state.draft && state.draft.tool === 'polygon') finishDraft();
     else if (state.measure && state.measure.points.length >= 2) {
@@ -1308,20 +1244,15 @@
       renderMap();
     }
   }
-
   function isTextEntry(target) {
     return Boolean(target) && (target.tagName === 'TEXTAREA' || (target.tagName === 'INPUT' && target.type !== 'checkbox' && target.type !== 'radio' && target.type !== 'file' && target.type !== 'range'));
   }
-
   function isTypingTarget(target) {
     return isTextEntry(target) || Boolean(target && target.tagName === 'SELECT');
   }
-
   const sitsIn = (node, selector) => node instanceof Element && Boolean(node.closest(selector));
-
   // Keyboard button press reports click with detail 0, moving focus into draft coordinates.
   const fromButton = (event) => ({ seed: true, focusFields: event.detail === 0 });
-
   function onKeyDown(event) {
     const key = event.key;
     const mod = event.metaKey || event.ctrlKey;
@@ -1384,7 +1315,6 @@
       renderMap();
     }
   }
-
   // Pavement read from proposed plan before planting. Planting over proposed surface depaves like existing.
   function sealedAt(x, y) {
     const cells = state.result ? state.result.proposed.cells : null;
@@ -1394,7 +1324,6 @@
     const cover = cells.surfaceCover[row * cells.nx + col];
     return cover !== 255 && IMPERVIOUS_COVERS.includes(E.RASTER_COVER_KEYS[cover]);
   }
-
   function shapeTouchesSealed(shape) {
     const bounds = E.shapeBounds(shape);
     for (let y = Math.floor(bounds.minY / E.CELL_MM) * E.CELL_MM + 125; y <= bounds.maxY; y += E.CELL_MM) {
@@ -1404,12 +1333,10 @@
     }
     return false;
   }
-
   function defaultCrownRadiusMm(speciesId) {
     const species = speciesMap()[speciesId];
     return Math.floor((species.matureCrownDiameterM * 1000) / 2 + 0.5);
   }
-
   function newPlanting(shape) {
     const kind = currentPlantingKind();
     const phase = radioValue('plantPhase') || 'proposed';
@@ -1429,12 +1356,10 @@
     if (phase === 'proposed' && needsDepaving && allowed.includes('depave-plant')) planting.groundAction = 'depave-plant';
     return planting;
   }
-
   function groundActionsFor(phase, kind) {
     if (phase === 'baseline') return ['none'];
     return kind === 'tree' ? ['none', 'depave-plant'] : ['plant-pervious', 'depave-plant'];
   }
-
   function finishDraft() {
     const draft = state.draft;
     if (!draft) return false;
@@ -1493,7 +1418,6 @@
     }
     return true;
   }
-
   function renderObjectSelect() {
     const select = $('objectSelect');
     clear(select);
@@ -1507,16 +1431,13 @@
     if (state.project.plantings.length) addGroup('Plantings', state.project.plantings, 'planting');
     select.value = state.selection ? state.selection.kind + ':' + state.selection.id : '';
   }
-
   function lengthField(id, label, mm) {
     const input = el('input', { id, type: 'number', step: isImperial() ? '1' : '0.5', value: String(LENGTH.show(mm)) });
     return el('div', { class: 'field' }, [el('label', { for: id, text: label + ' in ' + LENGTH.unit() }), input]);
   }
-
   function polygonText(shape) {
     return shape.points.map((point) => LENGTH.show(point.x) + ', ' + LENGTH.show(point.y)).join('\n');
   }
-
   function renderInspector() {
     const editor = $('coordinateEditor');
     const fields = $('coordinateFields');
@@ -1549,14 +1470,12 @@
     $('coordinateHint').textContent = (selected ? 'Editing the selected ' + (state.selection.kind === 'planting' ? 'planting' : 'surface') + '. ' : 'Press Enter or Apply to create this, Escape to cancel. ') + 'Distances run east and north from the south west corner.';
     if (held && $(held)) $(held).focus();
   }
-
   function readLength(id, label) {
     const raw = $(id).value.trim();
     const value = Number(raw);
     if (raw === '' || !Number.isFinite(value)) throw new Error('Enter a number for ' + label + '.');
     return LENGTH.parse(value);
   }
-
   function readShapeFields() {
     if ($('coordPoints')) {
       const points = [];
@@ -1571,7 +1490,6 @@
     if ($('coordR')) return { type: 'circle', cx: readLength('coordX', 'center east'), cy: readLength('coordY', 'center north'), r: readLength('coordR', 'radius') };
     return { type: 'rect', x: readLength('coordX', 'west edge'), y: readLength('coordY', 'south edge'), w: readLength('coordW', 'width'), h: readLength('coordH', 'height') };
   }
-
   function applyCoordinates() {
     let shape;
     try {
@@ -1595,7 +1513,6 @@
     const first = $('coordinateFields').querySelector('input, textarea');
     commitCandidate(candidate, first ? { control: first } : {});
   }
-
   function resetCrown() {
     if (!state.selection || state.selection.kind !== 'planting') return;
     const planting = findObject('planting', state.selection.id);
@@ -1605,22 +1522,18 @@
     target.shape = { type: 'circle', cx: target.shape.cx, cy: target.shape.cy, r: defaultCrownRadiusMm(target.speciesMix[0].speciesId) };
     if (commitCandidate(candidate)) toast('Crown reset to the species default for ' + speciesMap()[target.speciesMix[0].speciesId].commonName + '.');
   }
-
   function revokeReferenceUrl() {
     if (state.reference.url) URL.revokeObjectURL(state.reference.url);
     state.reference.url = null;
   }
-
   function resetCalibration() {
     state.calibrating = false;
     state.reference.pendingLine = null;
   }
-
   function cancelCalibration() {
     resetCalibration();
     if (state.reference.image) $('referenceStatus').textContent = 'Calibration cancelled. Choose Calibrate scale to start again.';
   }
-
   function syncReferenceControls() {
     const meta = state.project.referenceImage;
     const hasImage = Boolean(state.reference.image);
@@ -1630,7 +1543,6 @@
     $('referenceOffsetY').value = String(LENGTH.show(meta.offsetYM * 1000));
     ['calibrateScaleBtn', 'clearReferenceBtn', 'scaleDistance', 'referenceRotation', 'referenceOffsetX', 'referenceOffsetY'].forEach((id) => { $(id).disabled = !hasImage; });
   }
-
   function loadReferenceImage(file) {
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
@@ -1676,7 +1588,6 @@
     };
     image.src = url;
   }
-
   function clearReferenceImage() {
     revokeReferenceUrl();
     resetCalibration();
@@ -1692,7 +1603,6 @@
     syncReferenceControls();
     renderMap();
   }
-
   function imagePixelForScreen(point, world) {
     const image = state.reference.image;
     const meta = state.project.referenceImage;
@@ -1710,7 +1620,6 @@
       y: -dx * Math.sin(angle) - dy * Math.cos(angle) + image.height / 2,
     };
   }
-
   function startCalibration() {
     const image = state.reference.image;
     if (!image) {
@@ -1729,7 +1638,6 @@
     $('referenceStatus').textContent = 'Click one end of a known length on the image, then the other end.';
     renderMap();
   }
-
   function calibrationClick(point, world) {
     const image = state.reference.image;
     if (!image) {
@@ -1752,7 +1660,6 @@
     state.calibrating = false;
     applyCalibration();
   }
-
   function applyCalibration() {
     const image = state.reference.image;
     const pending = state.reference.pendingLine;
@@ -1790,7 +1697,6 @@
     renderMap();
     return true;
   }
-
   function renderCalibration(svg) {
     const pending = state.reference.pendingLine;
     if (!pending || pending.points.length === 0) return;
@@ -1804,7 +1710,6 @@
       svg.append(svgEl('rect', { x: sx(point.world.x) - 5, y: sy(point.world.y) - 5, width: 10, height: 10, class: 'handle' }));
     });
   }
-
   const FIELD_BINDINGS = [
     { id: 'projectName', path: 'projectName', kind: 'text' },
     { id: 'soilGroup', path: 'site.soilGroup', kind: 'select' },
@@ -1830,7 +1735,6 @@
     { id: 'waterCost', path: 'settings.waterCostPerM3', kind: 'number' },
     { id: 'includeExisting', path: 'settings.includeExistingInBudget', kind: 'checkbox' },
   ];
-
   // Each group offers engine-accepted keys (table rows, not raster keys).
   const OVERRIDE_GROUPS = [
     { key: 'rationalCByCoverKey', label: 'Runoff coefficient by cover', keys: () => Object.keys(E.RATIONAL_C_TABLE) },
@@ -1846,13 +1750,10 @@
     'heavy-soil-lawn': 'Lawn on heavy soil, all turf conditions', impervious: 'Pavement/roof',
     'open-space-good': 'Open space, good condition', deciduous: 'Deciduous', evergreen: 'Evergreen', herbaceous: 'Herbaceous',
   };
-
   const MULTIPLIER_LABELS = ['Planting year', 'Second year', 'Later years'];
-
   function showNumber(value) {
     return String(Number(value.toPrecision(10)));
   }
-
   function syncField(binding) {
     const control = $(binding.id);
     const value = getPath(state.project, binding.path);
@@ -1860,7 +1761,6 @@
     else if (binding.kind === 'number') control.value = showNumber(binding.units ? binding.units.show(value) : value);
     else control.value = String(value);
   }
-
   function editField(binding, control) {
     const candidate = clone(state.project);
     let value = control.value;
@@ -1878,7 +1778,6 @@
     if (binding.group && candidate[binding.group].preset !== 'custom') candidate[binding.group].preset = 'custom';
     commitCandidate(candidate, { control });
   }
-
   function bindFields() {
     FIELD_BINDINGS.forEach((binding) => {
       const control = $(binding.id);
@@ -1914,7 +1813,6 @@
       toast('Click the corners of the site in order, then press Enter.');
     });
   }
-
   function applySiteSize() {
     let width;
     let height;
@@ -1934,7 +1832,6 @@
       if (firstBoundary) toast('Site created. Draw existing surfaces and trees, then your proposed plan.');
     }
   }
-
   function buildMultiplierEditor(containerId, path) {
     const container = $(containerId);
     clear(container);
@@ -1954,15 +1851,12 @@
       container.append(el('div', { class: 'field' }, [el('label', { for: input.id, text: label }), input]));
     });
   }
-
   function syncMultiplierEditor(containerId, path) {
     getPath(state.project, path).forEach((value, index) => { $(containerId + index).value = showNumber(value); });
   }
-
   function overrideLabel(key) {
     return OVERRIDE_LABELS[key] || SURFACE_LABELS[key] || key;
   }
-
   function buildOverrideEditor() {
     const container = $('overrideEditor');
     clear(container);
@@ -2009,7 +1903,6 @@
     };
     refreshOverrides();
   }
-
   function renderOverrideList() {
     const list = $('overrideList');
     clear(list);
@@ -2031,7 +1924,6 @@
     });
     if (count === 0) list.append(el('p', { class: 'hint', text: 'No overrides are set. Every coefficient uses its published or default value.' }));
   }
-
   function syncUnitNotes() {
     const units = {
       length: LENGTH.unit(), temp: isImperial() ? '°F' : '°C', depth: DEPTH.unit(),
@@ -2042,7 +1934,6 @@
       note.textContent = units[key] || note.textContent;
     });
   }
-
   const GROUND_ACTION_LABELS = {
     none: 'None, straight into the ground as it is',
     'plant-pervious': 'Plant into existing pervious ground',
@@ -2062,29 +1953,23 @@
     { key: 'annualLossFraction', label: 'Loss fraction in later years, blank uses the layer default', kind: 'plain', nullable: true },
   ];
   let editingSpeciesId = null;
-
   function allSpeciesIds() {
     return E.SPECIES.map((species) => species.id).concat(state.project.customSpecies.map((species) => species.id));
   }
-
   function speciesById(id) {
     return speciesMap()[id];
   }
-
   function speciesOptionLabel(species) {
     return species.commonName + ' (' + species.scientificName + ')';
   }
-
   function fillSpeciesSelect(select, ids, preferred) {
     clear(select);
     ids.forEach((id) => select.append(el('option', { value: id, text: speciesOptionLabel(speciesById(id)) })));
     if (ids.length) select.value = ids.includes(preferred) ? preferred : ids[0];
   }
-
   function speciesIdsForLayer(layer) {
     return allSpeciesIds().filter((id) => speciesById(id).layer === layer);
   }
-
   function syncPlantingControls() {
     fillSpeciesSelect($('treeSpecies'), speciesIdsForLayer('canopy-tree').concat(speciesIdsForLayer('small-tree')), $('treeSpecies').value);
     fillSpeciesSelect($('librarySpecies'), allSpeciesIds(), $('librarySpecies').value);
@@ -2104,7 +1989,6 @@
     syncGroundActionOptions();
     updateDrawTargetNote();
   }
-
   function syncGroundActionOptions() {
     const select = $('groundAction');
     const previous = select.value;
@@ -2113,14 +1997,12 @@
     allowed.forEach((action) => select.append(el('option', { value: action, text: GROUND_ACTION_LABELS[action] })));
     select.value = allowed.includes(previous) ? previous : allowed[0];
   }
-
   function defaultMix(kind) {
     const layer = kind === 'shrub-mass' ? 'shrub' : 'forb-grass-bed';
     const ids = speciesIdsForLayer(layer);
     const rows = ids.slice(0, 2).map((speciesId) => ({ speciesId, share: ids.length >= 2 ? 50 : 100 }));
     return rows.length ? rows : [];
   }
-
   function renderMixEditor() {
     const kind = currentPlantingKind();
     const showMix = kind !== 'tree';
@@ -2156,20 +2038,16 @@
     });
     updateMixSum();
   }
-
   function updateMixSum() {
     const total = state.mix.reduce((sum, row) => sum + (Number.isFinite(row.share) ? row.share : 0), 0);
     $('mixSum').textContent = 'Shares add up to ' + num(total, 0.01) + ' percent.' + (total === 100 ? '' : ' Adjust them to 100 before planting.');
   }
-
   function mixRowsFromEditor() {
     return state.mix.filter((row) => row.share > 0).map((row) => ({ speciesId: row.speciesId, share: row.share / 100 }));
   }
-
   function monthList(months) {
     return months.map((month) => MONTHS[month - 1]).join(', ');
   }
-
   function renderSpeciesFacts() {
     const species = speciesById($('librarySpecies').value);
     const facts = $('speciesFacts');
@@ -2189,7 +2067,6 @@
     const custom = state.project.customSpecies.some((item) => item.id === species.id);
     $('editSpeciesBtn').hidden = !custom;
   }
-
   function renderCustomSpeciesList() {
     const list = $('customSpeciesList');
     clear(list);
@@ -2205,7 +2082,6 @@
       list.append(chip);
     });
   }
-
   function buildSpeciesPickers() {
     const months = $('csBloomMonths');
     MONTHS.forEach((name, index) => {
@@ -2229,7 +2105,6 @@
       numbers.append(el('div', { class: 'field' }, [el('label', { for: input.id, text: field.label }), input, unit]));
     });
   }
-
   function openSpeciesDialog(existingId) {
     const species = existingId ? speciesById(existingId) : null;
     const isCustom = Boolean(species) && state.project.customSpecies.some((item) => item.id === species.id);
@@ -2255,7 +2130,6 @@
     $('speciesDialog').showModal();
     $('csCommon').focus();
   }
-
   function speciesFormError(message, control) {
     const box = $('csError');
     box.textContent = message;
@@ -2266,7 +2140,6 @@
     }
     return null;
   }
-
   function readSpeciesForm() {
     document.querySelectorAll('#speciesDialog [aria-invalid]').forEach((node) => node.removeAttribute('aria-invalid'));
     const id = $('csId').value.trim();
@@ -2304,7 +2177,6 @@
     });
     return record;
   }
-
   function saveSpeciesDialog() {
     const record = readSpeciesForm();
     if (!record) return;
@@ -2325,11 +2197,9 @@
       toast('Saved ' + record.commonName + ' to the species library.');
     }
   }
-
   function speciesUseCount(id) {
     return state.project.plantings.filter((planting) => planting.speciesMix.some((row) => row.speciesId === id)).length;
   }
-
   function requestDeleteSpecies() {
     const species = speciesById(editingSpeciesId);
     if (!species) return;
@@ -2345,10 +2215,8 @@
       if (commitCandidate(candidate)) toast('Deleted ' + species.commonName + ' from the species library.');
     }, () => openSpeciesDialog(species.id));
   }
-
   let confirmHandler = null;
   let confirmCancel = null;
-
   function confirmAction(message, onOk, onCancel) {
     $('confirmMessage').textContent = message;
     confirmHandler = onOk || null;
@@ -2356,7 +2224,6 @@
     $('confirmDialog').showModal();
     $('confirmOkBtn').focus();
   }
-
   function settleConfirm(accepted) {
     const handler = accepted ? confirmHandler : confirmCancel;
     confirmHandler = null;
@@ -2364,7 +2231,6 @@
     $('confirmDialog').close();
     if (handler) handler();
   }
-
   function openProjectFile(file) {
     if (!file) return;
     const reader = new FileReader();
@@ -2390,7 +2256,6 @@
     reader.onerror = () => toast('That file could not be read.', 'warning');
     reader.readAsText(file);
   }
-
   function startNewProject() {
     confirmAction('Start a new project? Your current plan stays available with Undo.', () => {
       pushHistory();
@@ -2408,9 +2273,7 @@
       toast('New project started.');
     });
   }
-
   const RAIL_GROUPS = ['Site', 'Surfaces', 'Plants', 'Climate', 'Settings'];
-
   // Choosing a group opens sheet on phone. Layout pass only redraws.
   function activateGroup(name, keepSheet) {
     if (state.narrow && !keepSheet) setRailCollapsed(false);
@@ -2423,18 +2286,15 @@
       $('group' + group).hidden = state.narrow && !active;
     });
   }
-
   function setRailCollapsed(collapsed) {
     $('leftRail').setAttribute('data-collapsed', String(collapsed));
     $('sheetToggleBtn').setAttribute('aria-expanded', String(!collapsed));
     $('sheetToggleBtn').textContent = collapsed ? 'Open tools' : 'Collapse tools';
   }
-
   function setHeaderOpen(open) {
     $('headerActions').setAttribute('data-open', String(open));
     $('headerMenuBtn').setAttribute('aria-expanded', String(open));
   }
-
   function applyLayout() {
     const wasNarrow = state.narrow;
     state.narrow = window.matchMedia('(max-width: 759px)').matches;
@@ -2449,7 +2309,6 @@
     resizeMap();
     renderMap();
   }
-
   function prepareDrawing(target, options) {
     if (!state.project.site.boundary) {
       toast('Draw or create the site boundary first.', 'warning');
@@ -2462,7 +2321,6 @@
     else setTool(state.tool === 'circle' || state.tool === 'polygon' ? state.tool : 'rect', options);
     return true;
   }
-
   function syncPlantingKind() {
     renderMixEditor();
     syncGroundActionOptions();
@@ -2472,7 +2330,6 @@
       toast('Tree crown is a circle, so circle tool is selected.');
     }
   }
-
   function editReferenceTransform(id, control) {
     const raw = control.value.trim();
     const value = Number(raw);
@@ -2488,7 +2345,6 @@
     else meta.offsetYM = LENGTH.parse(value) / 1000;
     commitCandidate(candidate, { control });
   }
-
   function wireEvents() {
     document.querySelectorAll('#mapToolbar [data-tool]').forEach((button) => {
       button.addEventListener('click', (event) => setTool(button.getAttribute('data-tool'), fromButton(event)));
@@ -2538,7 +2394,6 @@
     METRIC_KEYS.forEach((key) => {
       $(cardId(key, '')).addEventListener('click', () => toggleMetric(key));
     });
-
     const svg = $('mapSvg');
     svg.addEventListener('pointerdown', onPointerDown);
     svg.addEventListener('pointermove', onPointerMove);
@@ -2548,7 +2403,6 @@
     svg.addEventListener('dblclick', onDoubleClick);
     $('mapStage').addEventListener('wheel', onWheel, { passive: false });
     document.addEventListener('keydown', onKeyDown);
-
     document.querySelectorAll('input[name="plantKind"]').forEach((input) => input.addEventListener('change', syncPlantingKind));
     document.querySelectorAll('input[name="plantPhase"]').forEach((input) => input.addEventListener('change', () => {
       syncGroundActionOptions();
@@ -2576,7 +2430,6 @@
     $('deleteSpeciesBtn').addEventListener('click', requestDeleteSpecies);
     $('confirmOkBtn').addEventListener('click', () => settleConfirm(true));
     $('confirmCancelBtn').addEventListener('click', () => settleConfirm(false));
-
     $('newProjectBtn').addEventListener('click', startNewProject);
     $('openProjectBtn').addEventListener('click', () => $('projectFileInput').click());
     $('projectFileInput').addEventListener('change', (event) => {
@@ -2602,7 +2455,6 @@
     });
     $('calibrateScaleBtn').addEventListener('click', startCalibration);
     $('clearReferenceBtn').addEventListener('click', clearReferenceImage);
-
     RAIL_GROUPS.forEach((group, index) => {
       const tab = $('tab' + group);
       tab.addEventListener('click', () => {
@@ -2640,7 +2492,6 @@
       }).observe($('mapStage'));
     }
   }
-
   const METRIC_EXPLANATIONS = {
     canopy: 'Highlighted cells lie under at least one tree or shrub crown in the proposed plan at the analysis year.',
     cooling: 'Highlighted pavement and roof cells are shaded by canopy. The heat layer is strongest red where no shade reaches the surface and fades as shade increases.',
@@ -2650,22 +2501,18 @@
     water: 'Highlighted cells belong to proposed plantings, whose establishment watering makes up the year 0 deficit.',
   };
   const METRIC_KEYS = ['canopy', 'cooling', 'runoff', 'peak', 'biodiversity', 'water'];
-
   function cardId(key, suffix) {
     return 'card' + key.charAt(0).toUpperCase() + key.slice(1) + suffix;
   }
-
   function stormLabel() {
     const preset = state.project.storm.preset;
     if (preset === 'custom') return 'custom storm';
     const option = Array.from($('stormPreset').options).find((item) => item.value === preset);
     return option ? option.text.toLowerCase() : 'storm';
   }
-
   function newPlantingCount() {
     return state.project.plantings.filter((planting) => planting.phase === 'proposed').length;
   }
-
   function metricCards(result) {
     const base = result.baseline;
     const plan = result.proposed;
@@ -2717,7 +2564,6 @@
       };
     return cards;
   }
-
   function renderImpactCards() {
     const cards = state.result ? metricCards(state.result) : null;
     METRIC_KEYS.forEach((key) => {
@@ -2732,19 +2578,16 @@
       ? (METRIC_NAMES_FOR_CARD[state.highlightedMetric] || 'Impact') + '. ' + METRIC_EXPLANATIONS[state.highlightedMetric]
       : 'Select an impact card to highlight the cells behind its number.';
   }
-
   const METRIC_NAMES_FOR_CARD = {
     canopy: 'Canopy cover', cooling: 'Surface cooling', runoff: 'Combined runoff', peak: 'Peak flow',
     biodiversity: 'Biodiversity index', water: 'Irrigation deficit in year 0',
   };
-
   function toggleMetric(key) {
     state.highlightedMetric = state.highlightedMetric === key ? null : key;
     announce(state.highlightedMetric ? 'Highlighting the cells behind ' + METRIC_NAMES_FOR_CARD[key] : 'Highlight removed');
     renderImpactCards();
     renderMap();
   }
-
   function compareRows(result) {
     const rows = [
       { label: 'Canopy', before: result.baseline.canopy.canopyAreaM2, after: result.proposed.canopy.canopyAreaM2, text: fmtArea },
@@ -2759,7 +2602,6 @@
     }
     return rows;
   }
-
   function renderCompare() {
     const chart = $('compareChart');
     const table = $('compareTable');
@@ -2804,7 +2646,6 @@
     const scroll = el('div', { class: 'table-scroll' }, [tableElement]);
     table.append(scroll);
   }
-
   function renderBloomCalendar() {
     const holder = $('bloomCalendar');
     clear(holder);
@@ -2843,7 +2684,6 @@
       gaps === 0 ? 'At least one planted species blooms in every month of the year.' : gaps + ' month' + (gaps === 1 ? '' : 's') + ' with no blooms are marked as gaps.',
     ]));
   }
-
   function renderBudget() {
     const holder = $('budgetTable');
     const hydro = $('hydrozoneTable');
@@ -2885,7 +2725,6 @@
     holder.append(el('p', { class: 'evidence-note', text: settings.includeExistingInBudget
       ? 'Existing plantings are included in this budget, an advanced comparison. Losses are expectations, not counted as removed benefits.'
       : 'Only proposed plantings are counted. Losses are expectations, not counted as removed benefits. Enter a labor rate or water cost in Plan settings to price the plan.' }));
-
     const order = E.HYDROZONES;
     const zones = budget.snapshots[0].hydrozones.slice().sort((a, b) => order.indexOf(a.zone) - order.indexOf(b.zone));
     const hydroTable = el('table');
@@ -2904,7 +2743,6 @@
     hydroTable.append(hydroBody);
     hydro.append(el('div', { class: 'table-scroll' }, [hydroTable]));
   }
-
   function renderYearComparison() {
     const holder = $('yearComparison');
     clear(holder);
@@ -2926,7 +2764,6 @@
     table.append(row('Biodiversity', (held) => held.proposed.biodiversity.score, (value) => num(value, 0.1)));
     holder.append(el('p', { class: 'hint', text: 'Proposed plan on planting day and at the analysis year.' }), table);
   }
-
   function renderWarnings() {
     const strip = $('warningStrip');
     clear(strip);
@@ -2968,7 +2805,6 @@
     });
     strip.append(notes);
   }
-
   function appendWarningItem(container, warning) {
     container.append(warning.message + ' ');
     const kind = findObject('planting', warning.objectId) ? 'planting' : findObject('surface', warning.objectId) ? 'surface' : null;
@@ -2981,18 +2817,15 @@
       container.append(show);
     }
   }
-
   function setNotesOpen(open) {
     state.notesOpen = open;
     const notes = $('warningStrip').querySelector('details');
     if (notes) notes.open = open;
   }
-
   function fileSafeName() {
     const cleaned = (state.project.projectName || 'leaf-city-plan').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     return cleaned || 'leaf-city-plan';
   }
-
   function downloadText(name, text, mime) {
     const blob = new Blob([text], { type: mime });
     const url = URL.createObjectURL(blob);
@@ -3002,13 +2835,11 @@
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-
   function requireResult() {
     if (state.result) return true;
     toast('Draw a site boundary before exporting results.', 'warning');
     return false;
   }
-
   function downloadBlobBuilder(build, suffix, mime) {
     if (!requireResult()) return false;
     let text;
@@ -3021,35 +2852,28 @@
     downloadText(fileSafeName() + suffix, text, mime);
     return true;
   }
-
   function openExports() {
     const meta = state.project.referenceImage;
     $('exportImageNotice').hidden = !(meta.metersPerPixel !== null || meta.imageMimeType !== null);
     $('exportMenu').showModal();
   }
-
   function exportMetrics() {
     return downloadBlobBuilder(() => E.buildMetricsCsv(state.result), '-metrics.csv', 'text/csv;charset=utf-8');
   }
-
   function exportPlantings() {
     return downloadBlobBuilder(() => E.buildPlantingsCsv(state.project, state.result), '-plantings.csv', 'text/csv;charset=utf-8');
   }
-
   function exportMarkdown() {
     return downloadBlobBuilder(() => E.buildMarkdownReport(state.project, state.result), '-report.md', 'text/markdown;charset=utf-8');
   }
-
   function exportProject() {
     if (!requireResult()) return false;
     downloadText(fileSafeName() + '-project.json', E.serializeProject(state.project), 'application/json;charset=utf-8');
     return true;
   }
-
   function printRow(cells) {
     return el('tr', {}, cells.map((cell) => el('td', { text: String(cell) })));
   }
-
   function buildPrintReport() {
     const report = $('printReport');
     clear(report);
@@ -3104,13 +2928,11 @@
     report.append(el('p', { text: 'Benefits are conditional on plant establishment. Cost units are generic until local prices are entered. Generated on this device by Leaf City ' + E.VERSION + '.' }));
     return report;
   }
-
   function printReport() {
     buildPrintReport();
     $('exportMenu').close();
     window.print();
   }
-
   function setCompare(on) {
     state.compare = on;
     $('compareBtn').setAttribute('aria-pressed', String(on));
@@ -3118,15 +2940,12 @@
     announce(on ? 'Compare mode on. Unchanged areas are muted and proposed plantings stand out.' : 'Compare mode off.');
     renderMap();
   }
-
   const THEME_ORDER = ['auto', 'light', 'dark'];
   const THEME_LABELS = { auto: 'Auto', light: 'Light', dark: 'Dark' };
-
   function resolvedTheme() {
     if (state.theme !== 'auto') return state.theme;
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
-
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', resolvedTheme());
     $('themeState').textContent = THEME_LABELS[state.theme];
@@ -3138,12 +2957,10 @@
     }
     renderMap();
   }
-
   function cycleTheme() {
     state.theme = THEME_ORDER[(THEME_ORDER.indexOf(state.theme) + 1) % THEME_ORDER.length];
     applyTheme();
   }
-
   function restoreTheme() {
     let saved = null;
     try {
@@ -3158,14 +2975,12 @@
     if (typeof media.addEventListener === 'function') media.addEventListener('change', onChange);
     else if (typeof media.addListener === 'function') media.addListener(onChange);
   }
-
   function openMethods() {
     const first = document.querySelector('.evidence-panel .methods');
     if (!first) return;
     first.open = true;
     first.scrollIntoView({ block: 'nearest' });
   }
-
   const GUIDE_STEPS = [
     {
       title: 'Baseline',
@@ -3246,11 +3061,9 @@
     },
   ];
   let guideStep = 0;
-
   function planApplied() {
     return state.project.plantings.some((planting) => planting.id === 'demo-tree-large-1');
   }
-
   function renderSample() {
     const result = state.result;
     $('sample').hidden = guide || !result;
@@ -3282,13 +3095,11 @@
     metric('Biodiversity', r => r.biodiversity.score);
     metric('Species', r => r.biodiversity.richness);
   }
-
   function switchSample(includeProposed) {
     const demo = E.createDemoProject({ includeProposed });
     demo.site.displayUnits = state.project.site.displayUnits;
     commitCandidate(demo);
   }
-
   function loadSampleBaseline() {
     if (E.demoState(state.project) === 'existing') {
       fitView();
@@ -3299,7 +3110,6 @@
     switchSample(false);
     fitView();
   }
-
   function applyProposedPlan() {
     const demo = E.createDemoProject();
     const candidate = clone(state.project);
@@ -3311,7 +3121,6 @@
     setGuideStep(2);
     return true;
   }
-
   function setGuideStep(index) {
     guideStep = Math.max(0, Math.min(GUIDE_STEPS.length - 1, index));
     const step = GUIDE_STEPS[guideStep];
@@ -3330,12 +3139,10 @@
     renderImpactCards();
     renderMap();
   }
-
   function focusGuideAction() {
     const target = ['applyPlanBtn', 'guideFinishBtn', 'guideNextBtn'].map((id) => $(id)).find((node) => !node.hidden);
     if (target) target.focus();
   }
-
   function openGuide() {
     const start = () => {
       guide = true;
@@ -3352,7 +3159,6 @@
     }
     confirmAction('The guided demo loads the sample schoolyard with its baseline only. Replace your current plan? It stays available with Undo until you reload.', start);
   }
-
   function closeGuide() {
     guide = false;
     renderSample();
@@ -3360,9 +3166,7 @@
     if (state.narrow) setHeaderOpen(true);
     $('judgeDemoBtn').focus();
   }
-
   let refreshOverrides = () => {};
-
   function syncRail() {
     FIELD_BINDINGS.forEach(syncField);
     $('climatePreset').value = state.project.climate.preset;
@@ -3380,7 +3184,6 @@
     syncReferenceControls();
     refreshOverrides();
   }
-
   function renderEvidence() {
     renderWarnings();
     renderImpactCards();
@@ -3389,7 +3192,6 @@
     renderBudget();
     renderYearComparison();
   }
-
   function renderAll() {
     renderSample();
     syncRail();
@@ -3399,7 +3201,6 @@
     renderMap();
     renderEvidence();
   }
-
   function restoreSavedProject() {
     let text = null;
     try {
@@ -3419,7 +3220,6 @@
       return false;
     }
   }
-
   function wireHeader() {
     $('sampleToggle').addEventListener('click', () => {
       const sample = E.demoState(state.project);
@@ -3450,7 +3250,6 @@
     $('applyPlanBtn').addEventListener('click', () => { if (applyProposedPlan()) focusGuideAction(); });
     $('guideCloseBtn').addEventListener('click', closeGuide);
   }
-
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator) || !/^https?:$/.test(window.location.protocol)) return;
     window.addEventListener('load', () => {
@@ -3458,7 +3257,6 @@
       });
     });
   }
-
   function init() {
     buildMultiplierEditor('waterMultipliers', 'settings.establishmentWaterMultipliers');
     buildMultiplierEditor('laborMultipliers', 'settings.establishmentLaborMultipliers');
@@ -3478,7 +3276,6 @@
     renderAll();
     registerServiceWorker();
   }
-
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();

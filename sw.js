@@ -1,11 +1,9 @@
 // Leaf City service worker. Caches only the static shell for offline use. Shell GET requests are network-first with cache fallback.
 (function () {
   'use strict';
-
   const CACHE_PREFIX = 'leaf-city-shell-';
-  const CACHE_NAME = 'leaf-city-shell-v7';
+  const CACHE_NAME = 'leaf-city-shell-v8';
   const SHELL_ENTRIES = ['./', './index.html', './styles.css', './src/app.js', './src/canopy_engine.js', './sw.js'];
-
   // Cache keys drop query and hash so versioned and plain URLs share one entry.
   function cacheKey(url) {
     const parsed = new URL(url);
@@ -13,17 +11,14 @@
     parsed.hash = '';
     return parsed.href;
   }
-
   function shellKeys() {
     const scope = self.registration.scope;
     return new Set(SHELL_ENTRIES.map((entry) => cacheKey(new URL(entry, scope).href)));
   }
-
   // Only complete same-origin 200 responses may enter the cache.
   function isCacheable(response) {
     return Boolean(response) && response.status === 200 && response.type === 'basic';
   }
-
   self.addEventListener('install', (event) => {
     event.waitUntil((async () => {
       const cache = await caches.open(CACHE_NAME);
@@ -37,7 +32,6 @@
     })());
     self.skipWaiting();
   });
-
   self.addEventListener('activate', (event) => {
     event.waitUntil((async () => {
       const names = await caches.keys();
@@ -47,7 +41,6 @@
       await self.clients.claim();
     })());
   });
-
   async function networkFirst(request, key) {
     const cache = await caches.open(CACHE_NAME);
     try {
@@ -60,7 +53,6 @@
       throw error;
     }
   }
-
   self.addEventListener('fetch', (event) => {
     const request = event.request;
     if (request.method !== 'GET') return;

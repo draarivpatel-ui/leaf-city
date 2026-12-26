@@ -12,7 +12,7 @@ It has no framework, no build step, no package, no font download, and no network
 
 - Double click `index.html`, or serve the folder with any static server, for example `python3 -m http.server`.
 - Offline reload, autosave, and the reference image loader need `http://localhost` or `https`. Opening the file directly still runs every calculation and export.
-- On the first visit, Leaf City v7 opens the fictional schoolyard with all 17 proposed plantings in place. The summary above the map compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
+- On the first visit, Leaf City v8 opens the fictional schoolyard with all 17 proposed plantings in place. The summary above the map compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
 - **Show me** starts the six-step guide at the original site. Choose **Next**, then **Apply plan** to reach Compare. The comparison updates with your edits, and the sample switch disappears to protect your work. The guide asks before replacing edits, and the next visit restores your saved project.
 
 ## What you can do
@@ -68,7 +68,7 @@ The Methods section in the app states each source and what the model leaves out.
 
 ## Verify the build
 
-Run the unit and engine tests with Node (`133/133` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `494,051` bytes (`5,949` bytes below 500,000 and `949` bytes below 495,000).
+Run the unit and engine tests with Node (`133/133` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `494,370` bytes (`5,630` bytes below 500,000 and `630` bytes below 495,000).
 
 ```sh
 node --test tests/leaf_city.test.mjs

@@ -364,7 +364,7 @@ async function main() {
     check('the first render shows all six existing and proposed values above the fold', await visibleSample() && landing.join('|') === expected.join('|'), landing.join(', '));
     const proposedCount = () => evaluate(() => document.querySelectorAll('#objectSelect option[value^="planting:demo-"]:not([value^="planting:demo-existing"])').length);
     check('the landing map and impact cards have all 17 proposals and a live gain', await proposedCount() === 17 && canopy === '+1,489.5 m²' &&
-      (await text('#cardCoolingValue')).includes('6.78 °C') && (await text('#cardBiodiversityDetail')).includes('48.5 -> 95.5') &&
+      (await text('#cardCoolingValue')).includes('6.78 °C') && (await text('#cardBiodiversityDetail')).includes('48.5 to 95.5') &&
       !(await text('#impactCards')).includes('no change yet') && (await text('#sampleToggle')) === 'Show existing', canopy);
     await shot('01-desktop-applied');
     await setViewport(1280, 800);
@@ -376,9 +376,11 @@ async function main() {
         const box = document.getElementById(id).getBoundingClientRect();
         return box.top >= 0 && box.bottom <= fold && box.left >= 0 && box.right <= window.innerWidth;
       });
-      return { stage: Math.round(stage.height), top: Math.round(stage.top), aboveFold, overflow: document.documentElement.scrollWidth - window.innerWidth, notesHidden: document.getElementById('warningStrip').hidden };
+      const site = document.querySelector('#mapSvg .shape').getBoundingClientRect();
+      return { stage: Math.round(stage.height), top: Math.round(stage.top), aboveFold, overflow: document.documentElement.scrollWidth - window.innerWidth, notesHidden: document.getElementById('warningStrip').hidden,
+        fillW: site.width / stage.width, fillH: site.height / stage.height, pageHeight: document.documentElement.scrollHeight };
     });
-    check('the map stage is at least 575 px tall on first view at 1280 by 800', wide.stage >= 575, wide.stage + ' px from y ' + wide.top);
+    check('the map fills its pane at 1280 by 800 and the page does not scroll', wide.fillW >= 0.8 && wide.fillH >= 0.8 && wide.pageHeight <= 801, JSON.stringify(wide));
     check('all six cards, the sample toggle, and Show me sit above the fold at 1280 by 800 with no sideways overflow and zero plan notes', wide.aboveFold && wide.overflow <= 0 && wide.notesHidden === true, JSON.stringify(wide));
     await shot('01c-desktop-1280');
     await setViewport(360, 740);
@@ -461,7 +463,7 @@ async function main() {
     await clickSelector('#applyPlanBtn');
     const afterPlan = await waitFor(() => text('#cardCanopyValue'), (value) => value !== beforePlan, 'the proposed plan to change canopy');
     check('Apply plan adds the 17 proposed plantings and lands on the comparison in three clicks', afterPlan !== beforePlan && (await text('#guideStepLabel')) === 'Step 3 of 6', beforePlan + ' to ' + afterPlan);
-    check('canopy card shows the change with baseline -> proposed in the detail', afterPlan.includes('+') && (await text('#cardCanopyDetail')).includes('1,619'), afterPlan + ' | ' + await text('#cardCanopyDetail'));
+    check('canopy card shows the change with baseline to proposed in the detail', afterPlan.includes('+') && (await text('#cardCanopyDetail')).includes('1,619'), afterPlan + ' | ' + await text('#cardCanopyDetail'));
     check('compare mode turns on for the comparison step', await evaluate(() => document.getElementById('compareBtn').getAttribute('aria-pressed') === 'true'));
     check('comparison chart draws paired bars for every measure', await evaluate(() => document.querySelectorAll('#compareChart rect.bar-proposed').length >= 6 && document.querySelectorAll('#compareChart text.bar-proposed-value').length === document.querySelectorAll('#compareChart text.bar-value').length / 2));
     check('planting day comparison sits beside the year selector', await evaluate(() => !document.getElementById('yearComparison').hidden && document.querySelectorAll('#yearComparison tr').length >= 5));
@@ -505,13 +507,19 @@ async function main() {
     await clickSelector('#guideFinishBtn');
     check('guide closes on Finish', await evaluate(() => document.getElementById('guidePanel').hidden));
 
-    // Labels the contract requires beside the headline numbers, read from the rendered evidence panel
+    // Labels the contract requires beside the headline numbers, read from the rendered evidence panel with the methods fold open
+    await evaluate(() => { document.getElementById('cardMethods').open = true; });
     const panelText = (await evaluate(() => document.getElementById('evidencePanel').innerText)).toLowerCase();
     const phrases = ['screening estimate', 'proposed minus baseline', 'baseline minus proposed', 'habitat influence at the selected analysis year', 'target hardscape area', 'shade-intensity indicator', 'not total heat avoided'];
-    check('every label the contract requires appears beside the impact numbers', phrases.every((phrase) => panelText.includes(phrase)), phrases.filter((phrase) => !panelText.includes(phrase)).join(', '));
+    check('every label the contract requires appears in the impact cards or their methods fold', phrases.every((phrase) => panelText.includes(phrase)), phrases.filter((phrase) => !panelText.includes(phrase)).join(', '));
     const coolingDetail = await text('#cardCoolingDetail');
-    check('the cooling card shows the proposed and existing target hardscape area beside the mean', coolingDetail.includes('Target hardscape area ' + area(1250)) && coolingDetail.includes(area(1550) + ' existing'), coolingDetail);
-    check('each impact card names the tier the engine gives its method', await evaluate(() => Array.from(document.querySelectorAll('#impactCards .impact-note')).every((node) => /Published equation|Source-calibrated estimate|Planning assumption/.test(node.textContent))));
+    const foldText = await text('#cardMethods');
+    check('the cooling card keeps one short line and the fold keeps the existing area, mean, and range', coolingDetail.includes('Target hardscape area ' + area(1250)) && foldText.includes(area(1550) + ' existing') && foldText.includes('range'), coolingDetail + ' | ' + foldText);
+    check('the methods fold names the tier the engine gives each method', await evaluate(() => {
+      const notes = Array.from(document.querySelectorAll('#cardMethods .impact-note'));
+      return notes.length === 6 && notes.every((node) => /Published equation|Source-calibrated estimate|Planning assumption/.test(node.textContent));
+    }));
+    await evaluate(() => { document.getElementById('cardMethods').open = false; });
     const canopyCard = (await evaluate(() => document.getElementById('cardCanopy').innerText)).replace(/\n/g, ' | ');
     check('the canopy card names the analysis year beside its label', canopyCard.startsWith('Canopy cover, year 5 |'), canopyCard);
 
@@ -705,7 +713,7 @@ async function main() {
     check('the autosaved plan is restored after a reload', Boolean(await waitFor(() => text('#coordinateHint'), (value) => value && value.includes('Restored'), 'the restore message')));
 
     // Offline reload through the service worker
-    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v10') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
+    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v11') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
     ignoreNetwork = true;
     await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sid);
     await cdp.send('Page.reload', {}, sid);

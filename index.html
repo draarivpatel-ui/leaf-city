@@ -38,8 +38,8 @@
         <section class="rail-group" id="groupSite" role="tabpanel" aria-labelledby="tabSite">
           <h2>Site</h2>
           <div class="field-row">
-            <div class="field"><label for="siteWidth">Site width</label><input id="siteWidth" type="number" min="1" step="0.25" value="40"><span class="unit-note" data-unit="length"></span></div>
-            <div class="field"><label for="siteHeight">Site height</label><input id="siteHeight" type="number" min="1" step="0.25" value="25"><span class="unit-note" data-unit="length"></span></div>
+            <div class="field"><label for="siteWidth">Site width</label><div class="unit-row"><input id="siteWidth" type="number" min="1" step="0.25" value="40"><span class="unit-note" data-unit="length"></span></div></div>
+            <div class="field"><label for="siteHeight">Site height</label><div class="unit-row"><input id="siteHeight" type="number" min="1" step="0.25" value="25"><span class="unit-note" data-unit="length"></span></div></div>
           </div>
           <div class="button-row">
             <button id="createBoundaryBtn" class="btn" type="button">Draw rectangular site</button>
@@ -238,13 +238,14 @@
         <h2 id="impactHeading">Impact</h2>
         <p class="evidence-note">Physical benefits conditional on establishment, not reduced by expected mortality.</p>
         <div class="impact-cards" id="impactCards">
-          <button type="button" class="impact-card" id="cardCanopy" data-metric="canopy"><span class="impact-label"><span id="cardCanopyLabel">Canopy cover, year 5</span> <span class="impact-note" id="cardCanopyNote">Planning assumption. Change, proposed minus baseline</span></span><span class="impact-value" id="cardCanopyValue">not applicable</span><span class="impact-detail" id="cardCanopyDetail"></span></button>
-          <button type="button" class="impact-card" id="cardCooling" data-metric="cooling"><span class="impact-label"><span id="cardCoolingLabel">Surface cooling</span> <span class="impact-note" id="cardCoolingNote">Source-calibrated estimate, a screening estimate</span></span><span class="impact-value" id="cardCoolingValue">not applicable</span><span class="impact-detail" id="cardCoolingDetail"></span></button>
-          <button type="button" class="impact-card" id="cardRunoff" data-metric="runoff"><span class="impact-label"><span id="cardRunoffLabel">Combined runoff</span> <span class="impact-note" id="cardRunoffNote">Source-calibrated estimate. Reduction, baseline minus proposed</span></span><span class="impact-value" id="cardRunoffValue">not applicable</span><span class="impact-detail" id="cardRunoffDetail"></span></button>
-          <button type="button" class="impact-card" id="cardBiodiversity" data-metric="biodiversity"><span class="impact-label"><span id="cardBiodiversityLabel">Biodiversity</span> <span class="impact-note" id="cardBiodiversityNote">Planning assumption. An index of habitat influence at the selected analysis year</span></span><span class="impact-value" id="cardBiodiversityValue">not applicable</span><span class="impact-detail" id="cardBiodiversityDetail"></span></button>
-          <button type="button" class="impact-card" id="cardPeak" data-metric="peak"><span class="impact-label"><span id="cardPeakLabel">Peak flow</span> <span class="impact-note" id="cardPeakNote">Published equation. Reduction, baseline minus proposed</span></span><span class="impact-value" id="cardPeakValue">not applicable</span><span class="impact-detail" id="cardPeakDetail"></span></button>
-          <button type="button" class="impact-card" id="cardWater" data-metric="water"><span class="impact-label"><span id="cardWaterLabel">Irrigation deficit, year 0</span> <span class="impact-note" id="cardWaterNote">Planning assumption. Leaf on growing season planning water budget</span></span><span class="impact-value" id="cardWaterValue">not applicable</span><span class="impact-detail" id="cardWaterDetail"></span></button>
+          <button type="button" class="impact-card" id="cardCanopy"><span class="impact-label" id="cardCanopyLabel">Canopy cover, year 5</span><span class="impact-value" id="cardCanopyValue">not applicable</span><span class="impact-detail" id="cardCanopyDetail"></span></button>
+          <button type="button" class="impact-card" id="cardCooling"><span class="impact-label" id="cardCoolingLabel">Surface cooling</span><span class="impact-value" id="cardCoolingValue">not applicable</span><span class="impact-detail" id="cardCoolingDetail"></span></button>
+          <button type="button" class="impact-card" id="cardRunoff"><span class="impact-label" id="cardRunoffLabel">Combined runoff</span><span class="impact-value" id="cardRunoffValue">not applicable</span><span class="impact-detail" id="cardRunoffDetail"></span></button>
+          <button type="button" class="impact-card" id="cardBiodiversity"><span class="impact-label" id="cardBiodiversityLabel">Biodiversity</span><span class="impact-value" id="cardBiodiversityValue">not applicable</span><span class="impact-detail" id="cardBiodiversityDetail"></span></button>
+          <button type="button" class="impact-card" id="cardPeak"><span class="impact-label" id="cardPeakLabel">Peak flow</span><span class="impact-value" id="cardPeakValue">not applicable</span><span class="impact-detail" id="cardPeakDetail"></span></button>
+          <button type="button" class="impact-card" id="cardWater"><span class="impact-label" id="cardWaterLabel">Irrigation deficit, year 0</span><span class="impact-value" id="cardWaterValue">not applicable</span><span class="impact-detail" id="cardWaterDetail"></span></button>
         </div>
+        <details class="methods" id="cardMethods"><summary>Method tiers and honest limits</summary><div id="cardMethodsBody"></div></details>
       </section>
       <section class="evidence-section" id="compareSection" aria-labelledby="compareHeading">
         <h2 id="compareHeading">Before and after</h2>

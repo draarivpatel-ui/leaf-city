@@ -12,7 +12,7 @@ It has no framework, no build step, no package, no font download, and no network
 
 - Double click `index.html`, or serve the folder with any static server, for example `python3 -m http.server`.
 - Offline reload, autosave, and the reference image loader need `http://localhost` or `https`. Opening the file directly still runs every calculation and export.
-- On the first visit, Leaf City v10 opens the fictional schoolyard with all 17 proposed plantings in place. The summary above the map compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
+- On the first visit, Leaf City v11 opens the fictional schoolyard with all 17 proposed plantings in place. The summary above the map compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
 - **Show me** starts the six-step guide at the original site. Choose **Next**, then **Apply plan** to reach Compare. The comparison updates with your edits, and the sample switch disappears to protect your work. The guide asks before replacing edits, and the next visit restores your saved project.
 
 ## What you can do
@@ -61,20 +61,20 @@ The Methods section in the app states each source and what the model leaves out.
 | `styles.css` | Themes, layouts, motion, and print rules |
 | `src/canopy_engine.js` | Deterministic engine and exports |
 | `src/app.js` | Map, tools, panels, guide, storage, and theme |
-| `sw.js` | Service worker that caches the shell for offline use (cache `leaf-city-shell-v10`) |
+| `sw.js` | Service worker that caches the shell for offline use (cache `leaf-city-shell-v11`) |
 | `LICENSE` | MIT License |
 | `tests/leaf_city.test.mjs` | Unit and engine tests |
 | `tests/browser_smoke.mjs` | Headless browser verification |
 
 ## Verify the build
 
-Run the unit and engine tests with Node (`136/136` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `498,779` bytes (`1,221` bytes below the 500,000-byte budget). This total covers only the six core shipped app files; the browser verification script (`tests/browser_smoke.mjs`, 82,639 bytes), documentation (`README.md`, `DEVPOST.md`), `LICENSE`, and `.gitignore` are excluded as dev-only or non-shipped files.
+Run the unit and engine tests with Node (`136/136` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `498,429` bytes (`1,571` bytes below the 500,000-byte budget). This total covers only the six core shipped app files; the browser verification script (`tests/browser_smoke.mjs`, 83,261 bytes), documentation (`README.md`, `DEVPOST.md`), `LICENSE`, and `.gitignore` are excluded as dev-only or non-shipped files.
 
 ```sh
 node --test tests/leaf_city.test.mjs
 ```
 
-Run the browser verification (`139/139` passing). It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, completes the guide with the keyboard alone, checks that the console stays clean, and deletes its temporary files. It checks the first view on desktop and phone, both directions of the sample switch, every analysis year, typed coordinates and site sizes, every override key, the card labels, hover and focus contrast in both themes, imperial canopy gains before and after a tree edit, mobile guide focus, and placement by keyboard alone against the engine, and it prints on US Letter. It also keeps the four key numbers on screen after `Apply plan` at 1440 by 800 and by 900, checks that the finished sample shows zero plan notes and that intentional overlaps pluralize their labels, gives the map stage at least 575 px on first view at 1280 by 800, and places a refusal message below the map tools, where it can be dismissed.
+Run the browser verification (`139/139` passing). It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, completes the guide with the keyboard alone, checks that the console stays clean, and deletes its temporary files. It checks the first view on desktop and phone, both directions of the sample switch, every analysis year, typed coordinates and site sizes, every override key, the card labels, hover and focus contrast in both themes, imperial canopy gains before and after a tree edit, mobile guide focus, and placement by keyboard alone against the engine, and it prints on US Letter. It also keeps the four key numbers on screen after `Apply plan` at 1440 by 800 and by 900, checks that the finished sample shows zero plan notes and that intentional overlaps pluralize their labels, checks that the map fills its pane at 1280 by 800 without page scroll, verifies the method tiers and honest limits in the collapsible fold below the impact cards, and places a refusal message below the map tools, where it can be dismissed.
 
 ```sh
 node tests/browser_smoke.mjs
@@ -101,7 +101,7 @@ The engine exports everything the specification requires. It also exports helper
 - `evapotranspirationLitersPerDay`, `latentEnergyKwhDay`, `zoneWaterDemand`, and `computeCostSchedule`.
 - `computeAll` also returns `plantingDetails` and a per scenario `cells` raster, which the map uses to draw surfaces, heat, stormwater, and highlights.
 
-The tests also check the size budget from the specification. The six core shipped app files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) total 498,779 bytes uncompressed, staying below the 500,000-byte budget with 1,221 bytes of headroom. The browser verification script (`tests/browser_smoke.mjs`), documentation, `LICENSE`, and `.gitignore` are excluded because they are dev-only tools or non-shipped metadata, not part of the core application bundle. The test suite enforces a ceiling of 499,000 bytes, reserving at least 1,000 bytes below 500,000.
+The tests also check the size budget from the specification. The six core shipped app files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) total 498,429 bytes uncompressed, staying below the 500,000-byte budget with 1,571 bytes of headroom. The browser verification script (`tests/browser_smoke.mjs`), documentation, `LICENSE`, and `.gitignore` are excluded because they are dev-only tools or non-shipped metadata, not part of the core application bundle. The test suite enforces a ceiling of 499,000 bytes, reserving at least 1,000 bytes below 500,000.
 
 ## AI assistance disclosure
 

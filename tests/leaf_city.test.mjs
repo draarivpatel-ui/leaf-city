@@ -1670,7 +1670,7 @@ test('80. Runtime sources offline, no em/en dashes, service worker caches only s
   assert.equal(worker.includes('fetch(request'), true);
   assert.equal(/fetch\((?!request\b)/.test(worker), false, 'service worker fetch must reuse the request');
   assert.equal(/https?:\/\//.test(worker), false);
-  assert.match(worker, /'leaf-city-shell-v10'/);
+  assert.match(worker, /'leaf-city-shell-v11'/);
   assert.match(worker, /'leaf-city-shell-'/);
   assert.match(worker, /\.startsWith\(/);
   assert.match(worker, /'\.\/index\.html'/);
@@ -1998,14 +1998,14 @@ test('83. Pollinator non-diluting: large low-value crown never dilutes high-valu
   assert.equal(withOak.pollinatorScore, alone.pollinatorScore);
 });
 
-test('84. Result cards show change as headline, baseline -> proposed, runoff', () => {
+test('84. Result cards show change as headline, baseline to proposed, runoff', () => {
   const app = pageSource('src/app.js');
   assert.ok(app.includes('fmtArea(Math.abs(gain))'), 'canopy value must show the change');
-  assert.ok(app.includes("fmtArea(base.canopy.canopyAreaM2) + ' -> ' + fmtArea(plan.canopy.canopyAreaM2)"), 'canopy detail must show baseline -> proposed');
+  assert.ok(app.includes("fmtArea(base.canopy.canopyAreaM2) + ' to ' + fmtArea(plan.canopy.canopyAreaM2)"), 'canopy detail must show baseline to proposed');
   assert.ok(app.includes('reductionText(delta.combinedRunoffVolumeReductionM3'), 'runoff value must show the reduction');
-  assert.ok(app.includes("fmtRunoff(base.stormwater.combinedRunoffVolumeM3) + ' -> ' + fmtRunoff(plan.stormwater.combinedRunoffVolumeM3)"), 'runoff detail must show baseline -> proposed');
+  assert.ok(app.includes("fmtRunoff(base.stormwater.combinedRunoffVolumeM3) + ' to ' + fmtRunoff(plan.stormwater.combinedRunoffVolumeM3)"), 'runoff detail must show baseline to proposed');
   assert.ok(app.includes('reductionText(delta.rationalPeakFlowReductionM3s'), 'peak value must show the reduction');
-  assert.ok(app.includes("fmtFlow(base.stormwater.rationalPeakFlowM3s) + ' -> ' + fmtFlow(plan.stormwater.rationalPeakFlowM3s)"), 'peak detail must show baseline -> proposed');
+  assert.ok(app.includes("fmtFlow(base.stormwater.rationalPeakFlowM3s) + ' to ' + fmtFlow(plan.stormwater.rationalPeakFlowM3s)"), 'peak detail must show baseline to proposed');
   assert.ok(app.includes('Cover change') && app.includes('canopy interception'), 'runoff must attribute cover change vs canopy interception');
   assert.ok(app.includes('connectedInterceptionCreditM3') && app.includes('scsRunoffVolumeReductionM3'), 'attribution must use interception credit and SCS reduction');
 });

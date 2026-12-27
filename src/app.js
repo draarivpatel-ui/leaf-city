@@ -801,9 +801,9 @@
     const lengthMm = scaleBarLength();
     const px = lengthMm * view.scale;
     const x = 16;
-    const y = view.height - 22;
+    const y = view.height - 8;
     svg.append(svgEl('path', { d: 'M' + x + ' ' + (y - 5) + ' V' + y + ' H' + (x + px) + ' V' + (y - 5), class: 'scale-bar' }));
-    addLabel(svg, x, y - 10, fmtLength(lengthMm), { 'font-size': 11 });
+    addLabel(svg, x + px + 6, y - 2, fmtLength(lengthMm), { 'font-size': 11 });
     $('scaleBarText').textContent = 'Scale bar ' + fmtLength(lengthMm) + ', about 1 to ' + E.formatNumber((1 / view.scale) / (25.4 / 96), 1) + ' on this screen';
   }
   function renderNorthArrow(svg) {
@@ -2530,24 +2530,24 @@
     const cards = {
       canopy: {
         label: 'Canopy cover, year ' + result.meta.analysisYear,
-        note: tier('growth', 'Change, proposed minus baseline'),
+        note: tier('growth', 'Change, proposed minus baseline') + '. Existing ' + fmtPercent(base.canopy.canopyPct) + ' of site, ' + shareChange,
         value: gain === 0 ? 'no change yet' : (gain > 0 ? '+' : '-') + fmtArea(Math.abs(gain)),
-        detail: fmtArea(base.canopy.canopyAreaM2) + ' -> ' + fmtArea(plan.canopy.canopyAreaM2) + ', ' + fmtPercent(plan.canopy.canopyPct) + ' of the site (' + fmtPercent(base.canopy.canopyPct) + ' existing), ' + shareChange,
+        detail: fmtArea(base.canopy.canopyAreaM2) + ' to ' + fmtArea(plan.canopy.canopyAreaM2) + ', ' + fmtPercent(plan.canopy.canopyPct) + ' of site',
       },
       runoff: {
-        note: tier('combinedRunoff', 'Reduction, baseline minus proposed'),
+        note: tier('combinedRunoff', 'Reduction, baseline minus proposed') + '. ' + runoffAttribution,
         value: delta.combinedRunoffVolumeReductionM3 === 0 ? 'no change yet' : reductionText(delta.combinedRunoffVolumeReductionM3, delta.combinedRunoffVolumeReductionPct, fmtRunoff),
-        detail: fmtRunoff(base.stormwater.combinedRunoffVolumeM3) + ' -> ' + fmtRunoff(plan.stormwater.combinedRunoffVolumeM3) + ' for the ' + stormLabel() + '. ' + runoffAttribution,
+        detail: fmtRunoff(base.stormwater.combinedRunoffVolumeM3) + ' to ' + fmtRunoff(plan.stormwater.combinedRunoffVolumeM3) + ' for the ' + stormLabel(),
       },
       peak: {
         note: tier('rationalPeakFlow', 'Reduction, baseline minus proposed'),
         value: delta.rationalPeakFlowReductionM3s === 0 ? 'no change yet' : reductionText(delta.rationalPeakFlowReductionM3s, delta.rationalPeakFlowReductionPct, fmtFlow),
-        detail: fmtFlow(base.stormwater.rationalPeakFlowM3s) + ' -> ' + fmtFlow(plan.stormwater.rationalPeakFlowM3s),
+        detail: fmtFlow(base.stormwater.rationalPeakFlowM3s) + ' to ' + fmtFlow(plan.stormwater.rationalPeakFlowM3s),
       },
       biodiversity: {
         note: tier('biodiversity', 'An index of habitat influence at the selected analysis year'),
         value: num(plan.biodiversity.score, 0.1) + ' of 100',
-        detail: num(base.biodiversity.score, 0.1) + ' -> ' + num(plan.biodiversity.score, 0.1) + ' (' + change(delta.biodiversityScoreBenefit, 0.1, 'points') + '), ' + plan.biodiversity.richness + ' species',
+        detail: num(base.biodiversity.score, 0.1) + ' to ' + num(plan.biodiversity.score, 0.1) + ' (' + change(delta.biodiversityScoreBenefit, 0.1, 'points') + '), ' + plan.biodiversity.richness + ' species',
       },
       water: {
         note: tier('budget', 'Leaf on growing season planning water budget'),
@@ -2558,22 +2558,25 @@
     cards.cooling = plan.microclimate.targetHardscapeAreaM2 === 0
       ? { value: 'not applicable', detail: 'There is no pavement or roof inside the site to shade.' }
       : {
-        note: result.meta.methods.surfaceShade + ', a screening estimate',
+        note: result.meta.methods.surfaceShade + ', a screening estimate. Target hardscape area ' + fmtArea(base.microclimate.targetHardscapeAreaM2) + ' existing, mean ' + fmtTemp(base.microclimate.surfaceCoolingMeanC) + ' existing, range ' + fmtTemp(plan.microclimate.surfaceCoolingLowC) + ' to ' + fmtTemp(plan.microclimate.surfaceCoolingHighC) + '. A shade-intensity indicator, not total heat avoided.',
         value: fmtTemp(plan.microclimate.surfaceCoolingMeanC) + ' cooler',
-        detail: 'Mean over pavement and roof. Target hardscape area ' + fmtArea(plan.microclimate.targetHardscapeAreaM2) + ', ' + fmtArea(base.microclimate.targetHardscapeAreaM2) + ' existing. ' + fmtTemp(base.microclimate.surfaceCoolingMeanC) + ' existing, range ' + fmtTemp(plan.microclimate.surfaceCoolingLowC) + ' to ' + fmtTemp(plan.microclimate.surfaceCoolingHighC) + '. A shade-intensity indicator, not total heat avoided.',
+        detail: 'Mean over pavement and roof. Target hardscape area ' + fmtArea(plan.microclimate.targetHardscapeAreaM2) + '.',
       };
     return cards;
   }
   function renderImpactCards() {
     const cards = state.result ? metricCards(state.result) : null;
+    const fold = $('cardMethodsBody');
+    clear(fold);
     METRIC_KEYS.forEach((key) => {
       const data = cards ? cards[key] : { value: 'not applicable', detail: 'Draw a site to see this result.' };
       $(cardId(key, '')).setAttribute('aria-pressed', String(state.highlightedMetric === key));
       if (data.label) $(cardId(key, 'Label')).textContent = data.label;
-      if (data.note) $(cardId(key, 'Note')).textContent = data.note;
       $(cardId(key, 'Value')).textContent = data.value;
       $(cardId(key, 'Detail')).textContent = data.detail;
+      if (cards) fold.append(el('p', { class: 'impact-note', text: METRIC_NAMES_FOR_CARD[key] + ': ' + (data.note || 'Not applicable.') }));
     });
+    if (!cards) fold.append(el('p', { class: 'impact-note', text: 'Draw a site to see the method tier and honest limits behind each number.' }));
     $('mapExplanation').textContent = state.highlightedMetric
       ? (METRIC_NAMES_FOR_CARD[state.highlightedMetric] || 'Impact') + '. ' + METRIC_EXPLANATIONS[state.highlightedMetric]
       : 'Select an impact card to highlight the cells behind its number.';
@@ -2976,7 +2979,7 @@
     else if (typeof media.addListener === 'function') media.addListener(onChange);
   }
   function openMethods() {
-    const first = document.querySelector('.evidence-panel .methods');
+    const first = $('methodsHeading').parentElement.querySelector('.methods');
     if (!first) return;
     first.open = true;
     first.scrollIntoView({ block: 'nearest' });

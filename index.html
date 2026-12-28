@@ -21,6 +21,7 @@
       <button id="exportBtn" class="btn" type="button" aria-haspopup="dialog">Export</button>
       <button id="themeBtn" class="btn" type="button"><span>Theme</span> <span class="btn-state" id="themeState">Auto</span></button>
     </div>
+    <button id="muteBtn" class="btn header-mute-btn" type="button" aria-pressed="false"><span>Sound</span> <span class="btn-state" id="muteState">On</span></button>
   </header>
   <main class="workspace">
     <aside id="leftRail" class="left-rail" aria-label="Plan tools">
@@ -52,7 +53,7 @@
           <div class="field"><label for="displayUnits">Display units</label><select id="displayUnits"><option value="metric">Metric</option><option value="imperial">Imperial</option></select></div>
           <details class="rail-details">
             <summary>Reference image</summary>
-            <p class="hint">PNG, JPEG, or WebP image up to 10 MiB and 6000 px. Stays on device, never saved into project file.</p>
+            <p class="hint">PNG, JPEG, or WebP up to 10 MiB and 6000 px. Stays on device, never saved to project file.</p>
             <div class="field"><label for="referenceImageInput">Image file</label><input id="referenceImageInput" type="file" accept="image/png,image/jpeg,image/webp"></div>
             <div class="field"><label for="referenceOpacity">Image opacity</label><input id="referenceOpacity" type="range" min="0" max="1" step="0.05"></div>
             <div class="button-row">
@@ -81,7 +82,7 @@
             <label class="choice"><input type="radio" name="surfacePhase" id="surfacePhaseProposed" value="proposed"> Proposed replacement</label>
           </fieldset>
           <div class="field"><label for="surfaceType">Surface type</label><select id="surfaceType"></select></div>
-          <p class="hint">Draw with rectangle, circle, or polygon tool. Later surfaces override earlier ones.</p>
+          <p class="hint">Draw with rectangle, circle, or polygon. Later surfaces override earlier ones.</p>
           <div class="button-row"><button id="drawSurfaceBtn" class="btn btn-primary" type="button">Draw surface</button></div>
         </section>
         <section class="rail-group" id="groupPlants" role="tabpanel" aria-labelledby="tabPlants" hidden>
@@ -167,7 +168,7 @@
             <div class="field-row" id="waterMultipliers"></div>
             <p class="hint">Establishment labor multipliers for years 0, 1, later.</p>
             <div class="field-row" id="laborMultipliers"></div>
-            <p class="hint">Model coefficient overrides 0 to 1. Each replaces its built-in coefficient everywhere in plan.</p>
+            <p class="hint">Model coefficient overrides 0 to 1. Each replaces its built-in coefficient in plan.</p>
             <div id="overrideEditor"></div>
             <div class="button-row"><button id="resetOverridesBtn" class="btn" type="button">Reset overrides to defaults</button></div>
           </details>
@@ -263,7 +264,7 @@
       </section>
       <section class="evidence-section" aria-labelledby="budgetHeading">
         <h2 id="budgetHeading">Water and maintenance budget</h2>
-        <p class="evidence-note">Leaf-on growing season planning budget for new plantings. Cost units generic until local values entered.</p>
+        <p class="evidence-note">Leaf-on growing season budget for new plantings. Cost units generic until local values entered.</p>
         <div id="budgetTable"></div>
         <details class="table-details"><summary>Irrigation by water need</summary><div id="hydrozoneTable"></div></details>
       </section>
@@ -278,6 +279,7 @@
         <details class="methods"><summary>Water and maintenance budget</summary><p><span class="method-label">Planning assumption</span>. A design day climate held constant across the growing season, effective rainfall as a lumped fraction, establishment multipliers, and expected loss fractions.</p><p>Source. US EPA WaterSense guidance that establishment needs irrigation and established regionally appropriate plants often need little water beyond rainfall.</p><p>Not represented. Replacement plants, existing canopy growth, day by day weather, and local prices. Cost units are generic.</p></details>
         <details class="methods"><summary>Geometry and uncertainty</summary><p><span class="method-label">Planning assumption</span>. Shapes are stored in whole millimeters and sampled on a 0.25 m grid of cell centers. Each included cell counts as 0.0625 m².</p><p>Not represented. Features smaller than one cell, narrow shapes that miss every cell center, and exact curved edges. The low and high bands around surface cooling are a display convention, not a confidence interval.</p></details>
       </section>
+      <footer class="app-footer">AI coding assistance (code, UI, and tests), reviewed and verified by the creator.</footer>
     </aside>
   </main>
   <div id="metricsLiveRegion" class="visually-hidden" aria-live="polite"></div>
@@ -291,7 +293,7 @@
       <button id="exportProjectBtn" class="btn" type="button">Project JSON</button>
       <button id="exportPrintBtn" class="btn" type="button">Print report</button>
     </div>
-    <p class="hint" id="exportImageNotice" hidden>Project stores image calibration. Reselect local image after importing on another device.</p>
+    <p class="hint" id="exportImageNotice" hidden>Project stores image calibration. Reselect the image after importing elsewhere.</p>
     <button id="exportCloseBtn" class="btn btn-quiet" type="button">Close</button>
   </dialog>
   <dialog id="confirmDialog" class="menu-dialog" aria-labelledby="confirmHeading">

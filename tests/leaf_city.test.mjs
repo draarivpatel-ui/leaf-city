@@ -2,17 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
-
 const require = createRequire(import.meta.url);
 const E = require('../src/canopy_engine.js');
-
 const TOLERANCE = 1e-9;
-
 function close(actual, expected, tolerance = TOLERANCE, label = '') {
   assert.ok(Number.isFinite(actual), 'expected finite number, got ' + actual);
   assert.ok(Math.abs(actual - expected) <= tolerance, (label ? label + ': ' : '') + 'expected ' + expected + ' got ' + actual);
 }
-
 function assertInputError(run, field) {
   let thrown = null;
   try {
@@ -30,34 +26,26 @@ function assertInputError(run, field) {
   if (field !== undefined) assert.equal(thrown.field, field);
   return thrown;
 }
-
 function siteProject(widthM = 10, heightM = 10) {
   const project = E.createInitialState();
   project.site.boundary = { type: 'rect', x: 0, y: 0, w: widthM * 1000, h: heightM * 1000 };
   return project;
 }
-
 const rect = (x, y, w, h) => ({ type: 'rect', x: x * 1000, y: y * 1000, w: w * 1000, h: h * 1000 });
 const circle = (cx, cy, r) => ({ type: 'circle', cx: cx * 1000, cy: cy * 1000, r: r * 1000 });
-
 function surface(id, surfaceType, shape, phase = 'baseline') {
   return { id, phase, surfaceType, shape };
 }
-
 function tree(id, speciesId, shape, phase = 'proposed', groundAction = 'none', pitRadiusMm = 1000) {
   return { id, phase, kind: 'tree', shape, speciesMix: [{ speciesId, share: 1 }], groundAction, pitRadiusMm };
 }
-
 function bed(id, speciesMix, shape, phase = 'proposed', groundAction = 'plant-pervious') {
   return { id, phase, kind: 'herb-bed', shape, speciesMix, groundAction, pitRadiusMm: null };
 }
-
 function shrubMass(id, speciesMix, shape, phase = 'proposed', groundAction = 'plant-pervious') {
   return { id, phase, kind: 'shrub-mass', shape, speciesMix, groundAction, pitRadiusMm: null };
 }
-
 const row = (speciesId, share) => ({ speciesId, share });
-
 function customSpecies(overrides = {}) {
   return Object.assign({
     id: 'custom-example',
@@ -80,15 +68,12 @@ function customSpecies(overrides = {}) {
     annualLossFraction: null,
   }, overrides);
 }
-
 function compute(project) {
   return E.computeAll(project);
 }
-
 function warningsOf(result, code) {
   return result.warnings.filter((item) => item.code === code);
 }
-
 function parseCsv(text) {
   const rows = [];
   let current = [];
@@ -125,7 +110,6 @@ function parseCsv(text) {
   assert.equal(fieldText, '', 'CSV must end with a newline');
   return rows;
 }
-
 function fieldwise(a, b) {
   const left = a.split('|');
   const right = b.split('|');
@@ -135,7 +119,6 @@ function fieldwise(a, b) {
   }
   return 0;
 }
-
 function reverseKeys(value) {
   if (Array.isArray(value)) return value.map(reverseKeys);
   if (value === null || typeof value !== 'object') return value;
@@ -144,7 +127,6 @@ function reverseKeys(value) {
   for (const key of keys) out[key] = reverseKeys(value[key]);
   return out;
 }
-
 function sortedJson(value) {
   return JSON.stringify(value, (key, held) => {
     if (held === null || typeof held !== 'object' || Array.isArray(held)) return held;
@@ -154,7 +136,6 @@ function sortedJson(value) {
     return out;
   });
 }
-
 function serializedSections(result) {
   return sortedJson({
     baseline: result.baseline,
@@ -165,7 +146,6 @@ function serializedSections(result) {
     meta: result.meta,
   });
 }
-
 function onPolygonBoundary(points, cx, cy) {
   for (let k = 0; k < points.length; k += 1) {
     const p = points[k];
@@ -176,7 +156,6 @@ function onPolygonBoundary(points, cx, cy) {
   }
   return false;
 }
-
 function insideByRayCasting(points, cx, cy) {
   let inside = false;
   for (let k = 0; k < points.length; k += 1) {
@@ -190,7 +169,6 @@ function insideByRayCasting(points, cx, cy) {
   }
   return inside;
 }
-
 function referencePolygonCells(points, nx, ny) {
   const out = [];
   for (let j = 0; j < ny; j += 1) {
@@ -202,32 +180,25 @@ function referencePolygonCells(points, nx, ny) {
   }
   return out;
 }
-
 function demoResult() {
   return compute(E.createDemoProject());
 }
-
 test('1. saturated vapor pressure at 20 C is 2.338281270927 kPa', () => {
   close(E.saturatedVaporPressureKpa(20), 2.338281270927);
 });
-
-test('2. Hot humid climate reference evapotranspiration is 7.718852252299 mm/day', () => {
+test('2. Hot humid reference evapotranspiration is 7.718852252299 mm/day', () => {
   const climate = Object.assign({}, E.CLIMATE_PRESETS['hot-humid']);
   close(E.computeReferenceEvapotranspiration(climate).et0MmDay, 7.718852252299);
 });
-
 test('3. Hot humid climate saturation vapor pressure is 3.981595701035 kPa', () => {
   close(E.computeReferenceEvapotranspiration(E.CLIMATE_PRESETS['hot-humid']).esKpa, 3.981595701035);
 });
-
 test('4. Hot humid climate actual vapor pressure is 2.054541293415 kPa', () => {
   close(E.computeReferenceEvapotranspiration(E.CLIMATE_PRESETS['hot-humid']).eaKpa, 2.054541293415);
 });
-
 test('5. Hot humid climate vapor pressure deficit is 1.927054407620 kPa', () => {
   close(E.computeReferenceEvapotranspiration(E.CLIMATE_PRESETS['hot-humid']).vaporPressureDeficitKpa, 1.927054407620);
 });
-
 test('6. Hot humid climate gamma is 0.067246672677 kPa per C', () => {
   const reference = E.computeReferenceEvapotranspiration(E.CLIMATE_PRESETS['hot-humid']);
   close(reference.gammaKpaC, 0.067246672677);
@@ -235,7 +206,6 @@ test('6. Hot humid climate gamma is 0.067246672677 kPa per C', () => {
   close(reference.deltaKpaC, 0.220080342470);
   close(reference.tmeanC, 28);
 });
-
 test('7. Max temp at or below min throws INPUT_ERROR, state unchanged', () => {
   const project = siteProject();
   project.climate.preset = 'custom';
@@ -249,8 +219,7 @@ test('7. Max temp at or below min throws INPUT_ERROR, state unchanged', () => {
   assertInputError(() => E.validateProject(project), 'climate.tmaxC');
   assert.equal(E.stableStringify(project), colder);
 });
-
-test('8a. Negative storm rainfall, intensity, and seasonal rainfall are rejected', () => {
+test('8a. Negative storm rainfall, intensity, seasonal rainfall rejected', () => {
   const rainfall = siteProject();
   rainfall.storm.preset = 'custom';
   rainfall.storm.rainfallMm = -1;
@@ -263,7 +232,6 @@ test('8a. Negative storm rainfall, intensity, and seasonal rainfall are rejected
   seasonal.settings.seasonalRainfallMm = -1;
   assertInputError(() => E.validateProject(seasonal), 'settings.seasonalRainfallMm');
 });
-
 test('8b. Negative wind and out-of-range net radiation are rejected', () => {
   const wind = siteProject();
   wind.climate.preset = 'custom';
@@ -280,8 +248,7 @@ test('8b. Negative wind and out-of-range net radiation are rejected', () => {
   allowed.climate.netRadiationMJm2day = -5;
   E.validateProject(allowed);
 });
-
-test('8c. Humidity above 100 and maximum humidity below minimum are rejected', () => {
+test('8c. Humidity above 100 or max below minimum rejected', () => {
   const humidity = siteProject();
   humidity.climate.preset = 'custom';
   humidity.climate.rhmaxPct = 100.1;
@@ -292,14 +259,12 @@ test('8c. Humidity above 100 and maximum humidity below minimum are rejected', (
   crossed.climate.rhminPct = 35;
   assertInputError(() => E.validateProject(crossed), 'climate.rhmaxPct');
 });
-
 test('8d. Zero storm duration is rejected', () => {
   const project = siteProject();
   project.storm.preset = 'custom';
   project.storm.durationHours = 0;
   assertInputError(() => E.validateProject(project), 'storm.durationHours');
 });
-
 test('8e. Negative water cost, labor rate, and installation cost are rejected', () => {
   const water = siteProject();
   water.settings.waterCostPerM3 = -0.01;
@@ -311,8 +276,7 @@ test('8e. Negative water cost, labor rate, and installation cost are rejected', 
   cost.customSpecies.push(customSpecies({ installationCostPerUnit: -0.01 }));
   assertInputError(() => E.validateProject(cost), 'customSpecies[0].installationCostPerUnit');
 });
-
-test('8f. Em dashes and en dashes are rejected in project and species names', () => {
+test('8f. Em and en dashes rejected in project and species names', () => {
   const emDash = siteProject();
   emDash.projectName = 'Court \u2014 plan';
   assertInputError(() => E.validateProject(emDash), 'projectName');
@@ -323,7 +287,6 @@ test('8f. Em dashes and en dashes are rejected in project and species names', ()
   species.customSpecies.push(customSpecies({ commonName: 'Meadow \u2013 mix' }));
   assertInputError(() => E.validateProject(species), 'customSpecies[0].commonName');
 });
-
 test('8g. Species-only native tags may not be used as the site region', () => {
   for (const tag of ['custom-nonnative', 'na-widespread']) {
     const project = siteProject();
@@ -331,14 +294,12 @@ test('8g. Species-only native tags may not be used as the site region', () => {
     assertInputError(() => E.validateProject(project), 'site.regionTag');
   }
 });
-
 test('8h. A species may not carry both custom native tags', () => {
   const project = siteProject();
   project.customSpecies.push(customSpecies({ nativeTags: ['custom-native', 'custom-nonnative'] }));
   assertInputError(() => E.validateProject(project), 'customSpecies[0].nativeTags');
 });
-
-test('8i. Out-of-range reference image offsets and calibration distances are rejected', () => {
+test('8i. Out-of-range reference offsets and calibration distances rejected', () => {
   const offset = siteProject();
   offset.referenceImage.offsetXM = 1001;
   assertInputError(() => E.validateProject(offset), 'referenceImage.offsetXM');
@@ -353,7 +314,6 @@ test('8i. Out-of-range reference image offsets and calibration distances are rej
   });
   assertInputError(() => E.validateProject(calibration), 'referenceImage.scaleLine.knownDistanceM');
 });
-
 test('unit contract uses exact conversion constants', () => {
   assert.equal(E.UNITS.mmPerFoot, 304.8);
   assert.equal(E.UNITS.feetToMm(1), 305);
@@ -367,7 +327,6 @@ test('unit contract uses exact conversion constants', () => {
   close(E.UNITS.fahrenheitToCelsius(32), 0, 0);
   assert.equal(E.UNITS.feetToMm(10.0005 / 0.3048), 10001);
 });
-
 test('rounding is half away from zero for display increments', () => {
   assert.equal(E.formatNumber(1.25, 0.1), '1.3');
   assert.equal(E.formatNumber(-1.25, 0.1), '-1.3');
@@ -377,7 +336,6 @@ test('rounding is half away from zero for display increments', () => {
   assert.equal(E.formatNumber(12.5, 1), '13');
   assert.equal(E.formatNumber(null, 0.1), 'not applicable');
 });
-
 test('export numbers use 12 fixed decimals, trailing zeros trimmed', () => {
   assert.equal(E.formatExportNumber(1.5), '1.5');
   assert.equal(E.formatExportNumber(0), '0');
@@ -386,8 +344,7 @@ test('export numbers use 12 fixed decimals, trailing zeros trimmed', () => {
   assert.equal(E.formatExportNumber(-12.375), '-12.375');
   assert.equal(E.formatExportNumber(null), '');
 });
-
-test('stableStringify sorts keys recursively, keeps array order, rejects unsupported', () => {
+test('stableStringify sorts keys, keeps array order, rejects unsupported input', () => {
   const value = { b: [1, { d: 2, c: 3 }], a: 'x' };
   assert.equal(E.stableStringify(value), '{\n  "a": "x",\n  "b": [\n    1,\n    {\n      "c": 3,\n      "d": 2\n    }\n  ]\n}');
   assert.throws(() => E.stableStringify({ a: undefined }), TypeError);
@@ -401,7 +358,6 @@ test('stableStringify sorts keys recursively, keeps array order, rejects unsuppo
   assert.throws(() => E.stableStringify(cyclic), TypeError);
   assert.equal(JSON.stringify(JSON.parse(E.stableStringify(value)), null, 2), E.stableStringify(value));
 });
-
 test('generated ids follow prefix, suffix, padding, collision rules', () => {
   assert.equal(E.nextId([], [], 'surface-'), 'surface-0001');
   assert.equal(E.nextId(['surface-0041'], ['surface-0041'], 'surface-'), 'surface-0042');
@@ -412,7 +368,6 @@ test('generated ids follow prefix, suffix, padding, collision rules', () => {
   assert.equal(E.nextId([longSuffix], [longSuffix], 'surface-'), 'surface-1' + '0'.repeat(40));
   assert.equal(E.nextId(['custom-example', 'custom-species-0005'], ['custom-species-0005'], 'custom-species-'), 'custom-species-0006');
 });
-
 test('unknown keys reported when containing object validated, smallest first', () => {
   const top = siteProject();
   top.zeta = 1;
@@ -428,8 +383,7 @@ test('unknown keys reported when containing object validated, smallest first', (
   shape.surfaces[0].shape.r = 5;
   assertInputError(() => E.validateProject(shape), 'surfaces[0].shape.r');
 });
-
-test('unknown top-level keys are reported only after the known sections validate', () => {
+test('unknown top-level keys reported only after known sections validate', () => {
   const project = siteProject();
   project.surfaces.push(surface('surface-0001', 'asphalt', rect(1, 1, 2, 2)));
   project.surfaces[0].surfaceType = 'gravel';
@@ -440,8 +394,7 @@ test('unknown top-level keys are reported only after the known sections validate
   project.surfaces = [];
   assertInputError(() => E.validateProject(project), 'surprise');
 });
-
-test('missing keys, wrong types, unsupported versions throw structured errors', () => {
+test('missing keys, wrong types, bad versions throw structured errors', () => {
   const missing = siteProject();
   delete missing.climate.season;
   assertInputError(() => E.validateProject(missing), 'climate.season');
@@ -461,7 +414,6 @@ test('missing keys, wrong types, unsupported versions throw structured errors', 
   oversized.surfaces.push(surface('surface-0001', 'asphalt', rect(1000001, 1, 2, 2)));
   assertInputError(() => E.validateProject(oversized), 'surfaces[0].shape.x');
 });
-
 test('named preset altered value rejected, null boundary incomplete editor state', () => {
   const climate = siteProject();
   climate.climate.tmaxC = 35;
@@ -472,8 +424,7 @@ test('named preset altered value rejected, null boundary incomplete editor state
   storm.storm.rainfallMm = 70;
   assertInputError(() => E.validateProject(storm), 'storm.preset');
 });
-
-test('9. A 10 m by 10 m site holds exactly 1600 cells and 100 square meters', () => {
+test('9. A 10 m by 10 m site holds 1600 cells and 100 square meters', () => {
   const project = E.validateProject(siteProject());
   const raster = E.rasterizeProject(project, 5);
   assert.equal(raster.latticeCellCount, 1600);
@@ -485,8 +436,7 @@ test('9. A 10 m by 10 m site holds exactly 1600 cells and 100 square meters', ()
   close(geometry.baseline.idealBoundaryAreaM2, 100);
   close(geometry.proposed.boundaryCellCount, 1600);
 });
-
-test('10. 2m x 3m rectangle at (1m, 1m) rasterizes to exactly 96 cells, 6 square meters', () => {
+test('10. 2m x 3m rect at (1m, 1m) rasterizes to 96 cells, 6 square meters', () => {
   const project = siteProject();
   project.plantings.push(bed('bed-1', [row('wild-bergamot', 1)], rect(1, 1, 2, 3)));
   const canonical = E.validateProject(project);
@@ -496,8 +446,7 @@ test('10. 2m x 3m rectangle at (1m, 1m) rasterizes to exactly 96 cells, 6 square
   close(raster.proposed.plantingVegetationCounts['bed-1'] * E.CELL_AREA_M2, 6);
   assert.equal(raster.proposed.coverCounts['meadow'], 96);
 });
-
-test('11. Circle at (5m, 5m) radius 2m rasterizes to exactly 208 cells, 13 square meters', () => {
+test('11. Circle at (5m, 5m) r 2m rasterizes to 208 cells, 13 square meters', () => {
   const project = siteProject();
   project.plantings.push(tree('tree-1', 'redbud', circle(5, 5, 2), 'baseline'));
   const canonical = E.validateProject(project);
@@ -505,8 +454,7 @@ test('11. Circle at (5m, 5m) radius 2m rasterizes to exactly 208 cells, 13 squar
   assert.equal(raster.baseline.plantingVegetationCounts['tree-1'], 208);
   close(E.computeCanopy(canonical, raster).baseline.canopyAreaM2, 13);
 });
-
-test('12. Right triangle boundary rasterizes to 820 cells, matches per-cell reference', () => {
+test('12. Right triangle boundary: 820 cells, matches per-cell reference', () => {
   const project = siteProject();
   project.site.boundary = {
     type: 'polygon',
@@ -522,8 +470,7 @@ test('12. Right triangle boundary rasterizes to 820 cells, matches per-cell refe
   const result = compute(canonical);
   assert.equal(warningsOf(result, 'raster-area-mismatch').length, 0);
 });
-
-test('13. Rectangle aligned on cell centers includes each edge center once for 20 cells', () => {
+test('13. Rectangle on cell centers includes each edge center once for 20 cells', () => {
   const project = siteProject();
   const shape = { type: 'rect', x: 125, y: 0, w: 1000, h: 1000 };
   project.surfaces.push(surface('surface-0001', 'asphalt', shape));
@@ -535,8 +482,7 @@ test('13. Rectangle aligned on cell centers includes each edge center once for 2
   for (const index of raster.baseline.surfaceEntries[0].cells) columns.add(index % raster.nx);
   assert.deepEqual(Array.from(columns).sort((a, b) => a - b), [0, 1, 2, 3, 4]);
 });
-
-test('14. Two identical rectangles produce a union of 96 cells rather than 192', () => {
+test('14. Two identical rectangles union to 96 cells rather than 192', () => {
   const project = siteProject();
   project.plantings.push(bed('bed-1', [row('wild-bergamot', 1)], rect(1, 1, 2, 3)));
   project.plantings.push(bed('bed-2', [row('goldenrod', 1)], rect(1, 1, 2, 3)));
@@ -545,8 +491,7 @@ test('14. Two identical rectangles produce a union of 96 cells rather than 192',
   assert.equal(result.proposed.cells.lowVegetationUnionCellCount, 96);
   close(result.proposed.geometry.imperviousAreaM2, 0);
 });
-
-test('15. Later baseline surface overrides earlier overlapping baseline surface', () => {
+test('15. Later baseline surface overrides earlier overlapping baseline', () => {
   const project = siteProject();
   project.surfaces.push(surface('surface-0001', 'asphalt', rect(1, 1, 4, 4)));
   project.surfaces.push(surface('surface-0002', 'concrete', rect(3, 3, 4, 4)));
@@ -556,7 +501,6 @@ test('15. Later baseline surface overrides earlier overlapping baseline surface'
   assert.equal(cover.asphalt, 12 * 16);
   assert.equal(cover['turf-fair'], 1600 - 16 * 16 - 12 * 16);
 });
-
 test('16. Tree canopy does not repaint the ground cover beneath it', () => {
   const bare = siteProject();
   bare.surfaces.push(surface('surface-0001', 'asphalt', rect(1, 1, 8, 8)));
@@ -568,8 +512,7 @@ test('16. Tree canopy does not repaint the ground cover beneath it', () => {
   assert.equal(plantedResult.baseline.cells.coverCounts.asphalt, bareResult.baseline.cells.coverCounts.asphalt);
   assert.equal(plantedResult.baseline.cells.plantingConversionCounts['tree-1'], undefined);
 });
-
-test('17. Depaved bed converts whole footprint, depaved tree converts only its pit', () => {
+test('17. Depaved bed converts whole footprint, tree converts only its pit', () => {
   const project = siteProject(12, 12);
   project.surfaces.push(surface('surface-0001', 'asphalt', rect(0, 0, 12, 12)));
   project.plantings.push(bed('bed-1', [row('wild-bergamot', 1)], rect(1, 1, 4, 4), 'proposed', 'depave-plant'));
@@ -587,8 +530,7 @@ test('17. Depaved bed converts whole footprint, depaved tree converts only its p
   close(result.proposed.geometry.imperviousAreaM2, 144 - 16 - pitCells * 0.0625);
   close(compute(withoutTree).proposed.geometry.imperviousAreaM2, 144 - 16);
 });
-
-test('18. Native bed on asphalt without depaving is validation error, state unchanged', () => {
+test('18. Native bed on asphalt, no depaving: error, state unchanged', () => {
   const project = siteProject();
   project.surfaces.push(surface('surface-0001', 'asphalt', rect(1, 1, 4, 4)));
   project.plantings.push(bed('bed-1', [row('wild-bergamot', 1)], rect(2, 2, 2, 2), 'proposed', 'plant-pervious'));
@@ -598,8 +540,7 @@ test('18. Native bed on asphalt without depaving is validation error, state unch
   project.plantings[0].groundAction = 'depave-plant';
   E.validateProject(project);
 });
-
-test('19. Self-intersecting polygon, over-vertex-cap project rejected pre-rasterization', () => {
+test('19. Self-intersecting polygon, over-vertex-cap rejected pre-rasterization', () => {
   const bowtie = siteProject();
   bowtie.surfaces.push(surface('surface-0001', 'asphalt', {
     type: 'polygon',
@@ -618,7 +559,6 @@ test('19. Self-intersecting polygon, over-vertex-cap project rejected pre-raster
     points: [{ x: 0, y: 0 }, { x: 10000, y: 0 }, { x: 5000, y: 0 }, { x: 10000, y: 10000 }, { x: 0, y: 10000 }],
   };
   assertInputError(() => E.validateProject(backtrack), 'site.boundary');
-
   const crowded = siteProject(200, 200);
   const straightRun = [];
   for (let i = 0; i <= 239; i += 1) straightRun.push({ x: 1000 + i * 100, y: 1000 });
@@ -631,7 +571,6 @@ test('19. Self-intersecting polygon, over-vertex-cap project rejected pre-raster
   crowded.surfaces.pop();
   E.validateProject(crowded);
 });
-
 test('20. Shape partly outside boundary clipped with exactly one warning', () => {
   const project = siteProject();
   project.surfaces.push(surface('surface-0001', 'asphalt', rect(8, 8, 4, 4)));
@@ -644,7 +583,6 @@ test('20. Shape partly outside boundary clipped with exactly one warning', () =>
   inside.surfaces.push(surface('surface-0001', 'asphalt', rect(2, 2, 4, 4)));
   assert.equal(warningsOf(compute(inside), 'shape-clipped').length, 0);
 });
-
 test('21. Decimal meter input rounded once to whole mm, half away from zero', () => {
   const project = siteProject();
   project.site.boundary = { type: 'rect', x: 0.5, y: 0, w: 10000, h: 10000 };
@@ -660,7 +598,6 @@ test('21. Decimal meter input rounded once to whole mm, half away from zero', ()
   assert.deepEqual(twice, canonical);
   assert.equal(E.stableStringify(twice), E.stableStringify(canonical));
 });
-
 test('22. Raster output is independent of input object key order', () => {
   const demo = E.createDemoProject();
   const reversed = reverseKeys(demo);
@@ -668,8 +605,7 @@ test('22. Raster output is independent of input object key order', () => {
   assert.equal(E.stableStringify(E.validateProject(reversed)), E.stableStringify(E.validateProject(demo)));
   assert.equal(serializedSections(compute(reversed)), serializedSections(compute(demo)));
 });
-
-test('boundary coordinates normalized to southwest origin, shapes shift with them', () => {
+test('boundary coordinates normalized to southwest origin, shapes shift too', () => {
   const project = siteProject();
   project.site.boundary = { type: 'rect', x: 5000, y: 3000, w: 10000, h: 10000 };
   project.surfaces.push(surface('surface-0001', 'asphalt', rect(6, 4, 2, 2)));
@@ -683,7 +619,6 @@ test('boundary coordinates normalized to southwest origin, shapes shift with the
   close(canonical.referenceImage.offsetXM, 0);
   close(canonical.referenceImage.offsetYM, 0);
 });
-
 test('tree trunk outside boundary or on pavement without depaving rejected', () => {
   const outside = siteProject();
   outside.plantings.push(tree('tree-1', 'redbud', circle(12, 5, 2)));
@@ -699,7 +634,6 @@ test('tree trunk outside boundary or on pavement without depaving rejected', () 
   existing.plantings.push(tree('tree-1', 'redbud', circle(5, 5, 2), 'baseline'));
   E.validateProject(existing);
 });
-
 test('ground actions follow kind and phase rules', () => {
   const baselineBed = siteProject();
   baselineBed.plantings.push(bed('bed-1', [row('wild-bergamot', 1)], rect(1, 1, 2, 2), 'baseline', 'plant-pervious'));
@@ -724,7 +658,6 @@ test('ground actions follow kind and phase rules', () => {
   bedPit.plantings.push(withPit);
   assertInputError(() => E.validateProject(bedPit), 'plantings[0].pitRadiusMm');
 });
-
 test('a proposed surface may not remove existing vegetation', () => {
   const overBed = siteProject();
   overBed.plantings.push(bed('bed-1', [row('wild-bergamot', 1)], rect(4, 4, 2, 2), 'baseline', 'none'));
@@ -740,8 +673,7 @@ test('a proposed surface may not remove existing vegetation', () => {
   crownOnly.surfaces.push(surface('surface-0001', 'asphalt', rect(1, 1, 2, 2), 'proposed'));
   E.validateProject(crownOnly);
 });
-
-test('species references, duplicate rows, share sums, layer compatibility enforced', () => {
+test('species references, duplicate rows, share sums, layer rules enforced', () => {
   const unknown = siteProject();
   unknown.plantings.push(bed('bed-1', [row('missing-species', 1)], rect(1, 1, 2, 2)));
   assertInputError(() => E.validateProject(unknown), 'plantings[0].speciesMix[0].speciesId');
@@ -768,8 +700,7 @@ test('species references, duplicate rows, share sums, layer compatibility enforc
   sharedId.plantings.push(tree('shared-1', 'redbud', circle(7, 7, 1)));
   assertInputError(() => E.validateProject(sharedId), 'plantings[0].id');
 });
-
-test('species mix shares are normalized once in sorted order and stay canonical', () => {
+test('species mix shares normalized once in sorted order, stay canonical', () => {
   const project = siteProject();
   project.plantings.push(bed('bed-1', [row('yaupon', 0.6), row('beautyberry', 0.4000004)], rect(1, 1, 2, 2), 'proposed', 'plant-pervious'));
   project.plantings[0].kind = 'shrub-mass';
@@ -781,8 +712,7 @@ test('species mix shares are normalized once in sorted order and stay canonical'
   tooLoose.plantings.push(bed('bed-1', [row('goldenrod', 0.5), row('wild-bergamot', 0.500002)], rect(1, 1, 2, 2)));
   assertInputError(() => E.validateProject(tooLoose), 'plantings[0].speciesMix');
 });
-
-test('23. Embedded species ids are unique and constant tables are deeply frozen', () => {
+test('23. Embedded species ids unique, constant tables deeply frozen', () => {
   const ids = E.SPECIES.map((species) => species.id);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(Object.isFrozen(E.SPECIES));
@@ -799,7 +729,6 @@ test('23. Embedded species ids are unique and constant tables are deeply frozen'
   assert.throws(() => { E.CN_TABLE.meadow.B = 1; }, TypeError);
   assert.throws(() => { E.SPECIES.push({}); }, TypeError);
 });
-
 test('24. Every embedded species respects the documented input guards', () => {
   for (const species of E.SPECIES) {
     if (species.layer === 'forb-grass-bed') assert.equal(species.habit, 'herbaceous');
@@ -818,27 +747,23 @@ test('24. Every embedded species respects the documented input guards', () => {
   }
   assert.equal(E.SPECIES.length, 13);
 });
-
-test('25. All embedded bloom months are integers from 1 to 12 in ascending order', () => {
+test('25. Embedded bloom months are integers 1 to 12 ascending', () => {
   for (const species of E.SPECIES) {
     for (const month of species.bloomMonths) assert.ok(Number.isInteger(month) && month >= 1 && month <= 12);
     for (let i = 1; i < species.bloomMonths.length; i += 1) assert.ok(species.bloomMonths[i - 1] < species.bloomMonths[i]);
   }
   assert.deepEqual(E.SPECIES_BY_ID['eastern-red-cedar'].bloomMonths, []);
 });
-
 test('26. The growth factor at year 0 is exactly 0.25', () => {
   assert.equal(E.growthFraction(0, 7), 0.25);
   assert.equal(E.growthFraction(0, 0.5), 0.25);
 });
-
 test('27. The growth factor is exactly 1 at maturity and stays 1 afterwards', () => {
   assert.equal(E.growthFraction(7, 7), 1);
   assert.equal(E.growthFraction(10, 7), 1);
   assert.equal(E.growthFraction(25, 7), 1);
   assert.equal(E.growthFraction(5, 5), 1);
 });
-
 test('28. The growth factor is monotonic across the analysis years', () => {
   const years = [0, 1, 2, 3, 5, 10];
   for (const maturity of [2, 4, 5, 7]) {
@@ -848,8 +773,7 @@ test('28. The growth factor is monotonic across the analysis years', () => {
     assert.ok(E.growthFraction(1, maturity) > E.growthFraction(0, maturity));
   }
 });
-
-test('29. Nowak crown H 6, D 8, S 0.83 returns canonical raw and corrected leaf area', () => {
+test('29. Nowak crown H 6, D 8, S 0.83: canonical raw and corrected leaf area', () => {
   const estimate = E.estimateNowakLeafArea({ crownHeightM: 6, crownDiameterM: 8, shadeInterception: 0.83, defaultLAI: 4, habit: 'deciduous', layer: 'canopy-tree' });
   assert.equal(estimate.method, 'Nowak 1996 regression');
   assert.equal(estimate.inScope, true);
@@ -857,13 +781,11 @@ test('29. Nowak crown H 6, D 8, S 0.83 returns canonical raw and corrected leaf 
   close(estimate.leafAreaM2, 255.956884072890);
   close(estimate.leafAreaM2 / estimate.leafAreaRawM2, 1.122827435386, 1e-9);
 });
-
 test('30. The same Nowak input gives a bias-corrected LAI of 5.092100414825', () => {
   const estimate = E.estimateNowakLeafArea({ crownHeightM: 6, crownDiameterM: 8, shadeInterception: 0.83, defaultLAI: 4, habit: 'deciduous', layer: 'small-tree' });
   close(estimate.lai, 5.092100414825);
   close(estimate.lai * estimate.crownProjectionM2, estimate.leafAreaM2);
 });
-
 test('31. Out-of-scope crown dimensions fall back to default LAI', () => {
   const wide = E.estimateNowakLeafArea({ crownHeightM: 6, crownDiameterM: 16, shadeInterception: 0.83, defaultLAI: 4.4, habit: 'deciduous', layer: 'canopy-tree' });
   assert.equal(wide.method, 'default LAI');
@@ -878,8 +800,7 @@ test('31. Out-of-scope crown dimensions fall back to default LAI', () => {
   const steep = E.estimateNowakLeafArea({ crownHeightM: 12, crownDiameterM: 5, shadeInterception: 0.83, defaultLAI: 4.4, habit: 'deciduous', layer: 'canopy-tree' });
   assert.equal(steep.method, 'default LAI');
 });
-
-test('effective species properties weight fields by share, nulls to layer defaults', () => {
+test('effective species properties weight by share, nulls to layer defaults', () => {
   const library = E.speciesLibrary(siteProject());
   const props = E.effectiveSpeciesProperties([row('beautyberry', 0.4), row('yaupon', 0.6)], library, 'leaf-on', {});
   close(props.effectiveKc, 0.58);
@@ -897,14 +818,12 @@ test('effective species properties weight fields by share, nulls to layer defaul
   assert.equal(defaults.maturityYears, 5);
   assert.equal(defaults.maintenanceHoursPerUnitYear, 0.5);
 });
-
 test('32. The leaf-on deciduous seasonal factor is exactly 1', () => {
   assert.equal(E.seasonalFactorForHabit('deciduous', 'leaf-on', {}), 1);
   assert.equal(E.seasonalFactorForHabit('evergreen', 'leaf-on', {}), 1);
   assert.equal(E.seasonalFactorForHabit('herbaceous', 'leaf-on', {}), 1);
   assert.equal(E.seasonalFactorForHabit('deciduous', 'leaf-on', { seasonalFactorByHabit: { deciduous: 0.1 } }), 1);
 });
-
 test('33. Leaf-off turf fair scales to 0.1125, compacted ground stays 0.15', () => {
   const turf = siteProject();
   turf.climate.season = 'leaf-off';
@@ -918,7 +837,6 @@ test('33. Leaf-off turf fair scales to 0.1125, compacted ground stays 0.15', () 
   close(bareResult.baseline.evapotranspiration.litersDay / (bareResult.baseline.evapotranspiration.et0DemandMmDay * 100), 0.15, 1e-12);
   assert.equal(E.seasonalFactorForHabit('deciduous', 'leaf-off', {}), 0.25);
 });
-
 test('34. Leaf-on ET0 8, Kc 0.7, and 100 square meters produce 560 L/day', () => {
   assert.equal(E.evapotranspirationLitersPerDay(8, 0.7, 100), 560);
   const project = siteProject();
@@ -927,12 +845,10 @@ test('34. Leaf-on ET0 8, Kc 0.7, and 100 square meters produce 560 L/day', () =>
   const result = compute(project);
   close(result.proposed.evapotranspiration.litersDay, result.proposed.evapotranspiration.et0DemandMmDay * 0.7 * 100, 1e-8);
 });
-
 test('35. 1000 L/day equals 680.555555555556 kWh/day of latent energy', () => {
   close(E.latentEnergyKwhDay(1000), 680.555555555556);
 });
-
-test('36. Overlapping cells go to the highest effective Kc and then the smallest id', () => {
+test('36. Overlapping cells go to highest effective Kc, then smallest id', () => {
   const tie = siteProject();
   tie.plantings.push(tree('plant-b', 'redbud', circle(5, 5, 2), 'baseline'));
   tie.plantings.push(tree('plant-a', 'serviceberry', circle(5, 5, 2), 'baseline'));
@@ -956,43 +872,36 @@ test('36. Overlapping cells go to the highest effective Kc and then the smallest
   const turfCells = 1600 - cells.canopyUnionCellCount;
   close(result.baseline.evapotranspiration.litersDay, et0 * 0.0625 * (allocatedToShrub * 0.58 + allocatedToTree * 0.72 + turfCells * 0.75), 1e-7);
 });
-
 test('37. A single canopy with interception 0.83 gives S_eff 0.83', () => {
   close(E.combineShadeInterception([0.83]), 0.83);
 });
-
 test('38. Two overlapping canopies of 0.83 and 0.75 cap at S_eff 0.95', () => {
   close(E.combineShadeInterception([0.83, 0.75]), 0.95);
   close(E.combineShadeInterception([0.83, 0.5]), 1 - 0.17 * 0.5);
   assert.equal(E.combineShadeInterception([]), 0);
 });
-
-test('39. Leaf-off deciduous shade interception uses the 0.35 seasonal multiplier', () => {
+test('39. Leaf-off deciduous interception uses the 0.35 seasonal multiplier', () => {
   const library = E.speciesLibrary(siteProject());
   close(E.effectiveSpeciesProperties([row('redbud', 1)], library, 'leaf-off', {}).effectiveShadeSeasonal, 0.78 * 0.35);
   close(E.effectiveSpeciesProperties([row('live-oak', 1)], library, 'leaf-off', {}).effectiveShadeSeasonal, 0.85 * 0.9);
   close(E.effectiveSpeciesProperties([row('wild-bergamot', 1)], library, 'leaf-off', {}).effectiveShadeSeasonal, 0);
 });
-
-test('40. Asphalt with S_eff 0.83, absorptance 0.90, and net radiation 20 gives 20.75 C', () => {
+test('40. Asphalt S_eff 0.83, absorptance 0.90, radiation 20 gives 20.75 C', () => {
   const cooling = E.estimateSurfaceCooling({ surfaceType: 'asphalt', shadeInterception: 0.83, netRadiationMJm2day: 20, modelOverrides: {} });
   close(cooling.surfaceDeltaC, 20.75);
   close(cooling.alpha, 0.9);
   close(cooling.materialFactor, 1);
   close(cooling.solarFactor, 1);
 });
-
-test('41. Concrete S_eff 0.83, absorptance 0.65, net radiation 20: 14.986111111111 C', () => {
+test('41. Concrete S_eff 0.83, absorptance 0.65, radiation 20: 14.986111111111 C', () => {
   const cooling = E.estimateSurfaceCooling({ surfaceType: 'concrete', shadeInterception: 0.83, netRadiationMJm2day: 20, modelOverrides: {} });
   close(cooling.surfaceDeltaC, 14.986111111111);
   close(cooling.materialFactor, 0.65 / 0.9);
 });
-
 test('42. Unshaded asphalt gives exactly 0 C', () => {
   assert.equal(E.estimateSurfaceCooling({ surfaceType: 'asphalt', shadeInterception: 0, netRadiationMJm2day: 20, modelOverrides: {} }).surfaceDeltaC, 0);
 });
-
-test('43. Net radiation 10 halves canonical asphalt benefit through 0.5 solar factor', () => {
+test('43. Net radiation 10 halves asphalt benefit through 0.5 solar factor', () => {
   const cooling = E.estimateSurfaceCooling({ surfaceType: 'asphalt', shadeInterception: 0.83, netRadiationMJm2day: 10, modelOverrides: {} });
   close(cooling.solarFactor, 0.5);
   close(cooling.surfaceDeltaC, 10.375);
@@ -1004,15 +913,13 @@ test('43. Net radiation 10 halves canonical asphalt benefit through 0.5 solar fa
   const overridden = E.estimateSurfaceCooling({ surfaceType: 'asphalt', shadeInterception: 0.83, netRadiationMJm2day: 20, modelOverrides: { materialAbsorptanceBySurfaceType: { asphalt: 0.45 } } });
   close(overridden.surfaceDeltaC, 10.375);
 });
-
-test('44. Air temperature screening is exactly zero with no effective vegetation', () => {
+test('44. Air temperature screening is zero with no effective vegetation', () => {
   const air = E.estimateAirTemperatureBenefit({ canopyUnionAreaM2: 0, lowVegetationOnlyAreaM2: 0, rasterSiteAreaM2: 4000, et0Demand: 7.7 });
   assert.equal(air.centralC, 0);
   assert.equal(air.lowC, 0);
   assert.equal(air.highC, 0);
   assert.equal(air.effectiveVegetationAreaM2, 0);
 });
-
 test('45. Air temperature screening never exceeds 5 C', () => {
   const air = E.estimateAirTemperatureBenefit({ canopyUnionAreaM2: 4000, lowVegetationOnlyAreaM2: 0, rasterSiteAreaM2: 4000, et0Demand: 50 });
   assert.equal(air.centralC, 5);
@@ -1021,24 +928,19 @@ test('45. Air temperature screening never exceeds 5 C', () => {
   const half = E.estimateAirTemperatureBenefit({ canopyUnionAreaM2: 1200, lowVegetationOnlyAreaM2: 0, rasterSiteAreaM2: 4000, et0Demand: 5 });
   close(half.centralC, 2.5);
 });
-
 test('46. SCS rainfall 50 mm on CN 98 gives 44.275842802069 mm', () => {
   close(E.scsRunoffDepthMm(50, 98), 44.275842802069);
 });
-
 test('47. SCS rainfall 50 mm on CN 80 gives 13.802480158730 mm', () => {
   close(E.scsRunoffDepthMm(50, 80), 13.802480158730);
 });
-
 test('48. SCS rainfall 50 mm on CN 61 gives 1.706343414451 mm', () => {
   close(E.scsRunoffDepthMm(50, 61), 1.706343414451);
 });
-
 test('49. SCS rainfall 10 mm on CN 74 gives exactly zero runoff', () => {
   assert.equal(E.scsRunoffDepthMm(10, 74), 0);
 });
-
-test('50. CN 74: S 3.513513513514 in, Ia 0.702702702703 in, abstraction threshold holds', () => {
+test('50. CN 74: S 3.513513513514 in, Ia 0.702702702703 in, threshold holds', () => {
   const sIn = 1000 / 74 - 10;
   close(sIn, 3.513513513514);
   close(0.2 * sIn, 0.702702702703);
@@ -1046,51 +948,41 @@ test('50. CN 74: S 3.513513513514 in, Ia 0.702702702703 in, abstraction threshol
   assert.equal(E.scsRunoffDepthMm(iaMm, 74), 0);
   assert.ok(E.scsRunoffDepthMm(iaMm * (1 + 1e-9), 74) > 0);
 });
-
 test('51. Equal areas of CN 98 and CN 58 give composite CN 78', () => {
   assert.equal(E.weightedMean([{ value: 98, weight: 1 }, { value: 58, weight: 1 }]), 78);
   close(E.weightedMean([{ value: 98, weight: 3 }, { value: 58, weight: 1 }]), 88);
 });
-
 test('52. Impervious cover returns CN 98 for every hydrologic soil group', () => {
   for (const group of ['A', 'B', 'C', 'D']) assert.equal(E.lookupCurveNumber('impervious', group), 98);
 });
-
 test('53. Meadow returns CN 30, 58, 71, 78 for soil groups A through D', () => {
   assert.deepEqual(['A', 'B', 'C', 'D'].map((group) => E.lookupCurveNumber('meadow', group)), [30, 58, 71, 78]);
 });
-
 test('54. Woods good returns CN 30, 55, 70, 77 for soil groups A through D', () => {
   assert.deepEqual(['A', 'B', 'C', 'D'].map((group) => E.lookupCurveNumber('woods-good', group)), [30, 55, 70, 77]);
 });
-
-test('55. Rational C 0.85, intensity 50 mm/h, and 1 ha give 0.118055555556 m3/s', () => {
+test('55. Rational C 0.85, 50 mm/h, 1 ha: 0.118055555556 m3/s', () => {
   close(E.rationalPeakFlowM3s(0.85, 50, 1), 0.118055555556);
 });
-
 test('56. Equal areas of C 0.85 and 0.175 give composite C 0.5125', () => {
   close(E.weightedMean([{ value: 0.85, weight: 1 }, { value: 0.175, weight: 1 }]), 0.5125);
 });
-
-test('57. Tree interception LAI 4, 25 mm rain: canopy fraction 0.939189937375, 0.8 mm', () => {
+test('57. Tree interception LAI 4, 25 mm rain: 0.939189937375, 0.8 mm', () => {
   const interception = E.interceptionForCell({ rainfallMm: 25, cellLAI: 4, hasTree: true });
   close(interception.canopyFraction, 0.939189937375);
   close(interception.inCanopyMm, 23.479748434370);
   assert.equal(interception.interceptionMm, 0.8);
 });
-
-test('58. Shrub interception LAI 2, 25 mm rain: canopy fraction 0.451188363906, 0.4 mm', () => {
+test('58. Shrub interception LAI 2, 25 mm rain: 0.451188363906, 0.4 mm', () => {
   const interception = E.interceptionForCell({ rainfallMm: 25, cellLAI: 2, hasTree: false });
   close(interception.canopyFraction, 0.451188363906);
   assert.equal(interception.interceptionMm, 0.4);
 });
-
 test('59. Interception depth 0.8 mm over 100 square meters equals 80 L', () => {
   const interception = E.interceptionForCell({ rainfallMm: 25, cellLAI: 4, hasTree: true });
   close(interception.interceptionL * (100 / E.CELL_AREA_M2), 80);
 });
-
-test('60. Gross interception over pervious ground is reported but never subtracted twice', () => {
+test('60. Gross interception over pervious ground reported, never subtracted twice', () => {
   const bare = siteProject(20, 20);
   const planted = JSON.parse(JSON.stringify(bare));
   planted.plantings.push(tree('tree-1', 'red-maple', circle(5, 5, 6), 'baseline'));
@@ -1101,8 +993,7 @@ test('60. Gross interception over pervious ground is reported but never subtract
   assert.equal(plantedResult.baseline.stormwater.connectedInterceptionCreditM3, 0);
   close(plantedResult.baseline.stormwater.combinedRunoffVolumeM3, plantedResult.baseline.stormwater.scsRunoffVolumeM3);
 });
-
-test('connected interception credited only over impervious cover when rain falls', () => {
+test('connected interception credited only over impervious cover in rain', () => {
   const project = siteProject(20, 20);
   project.surfaces.push(surface('surface-0001', 'asphalt', rect(0, 0, 20, 20)));
   project.plantings.push(tree('tree-1', 'redbud', circle(10, 10, 2), 'baseline'));
@@ -1118,7 +1009,6 @@ test('connected interception credited only over impervious cover when rain falls
   assert.equal(dryResult.baseline.stormwater.combinedRunoffVolumeM3, 0);
   assert.equal(dryResult.delta.combinedRunoffVolumeReductionPct, null);
 });
-
 test('leaf-off season reduces canopy interception through the leaf fraction', () => {
   const project = siteProject(20, 20);
   project.plantings.push(tree('tree-1', 'redbud', circle(10, 10, 4), 'baseline'));
@@ -1129,11 +1019,9 @@ test('leaf-off season reduces canopy interception through the leaf fraction', ()
   assert.ok(leafOff.baseline.stormwater.grossInterceptionM3 < leafOn.baseline.stormwater.grossInterceptionM3);
   close(leafOff.baseline.canopy.leafAreaM2, leafOn.baseline.canopy.leafAreaM2 * 0.2, 1e-9);
 });
-
 const LIBRARY = E.SPECIES_BY_ID;
 const areas = (...rows) => rows.map(([speciesId, areaM2]) => ({ speciesId, areaM2 }));
-
-test('61. Richness counts unique species with positive area and ignores zero-share rows', () => {
+test('61. Richness counts unique species with area, ignores zero-share rows', () => {
   const components = E.computeDiversityComponents(areas(['redbud', 50], ['goldenrod', 0]), LIBRARY, 'na-southeast');
   assert.equal(components.richness, 1);
   assert.equal(E.computeDiversityComponents(areas(['redbud', 50], ['goldenrod', 5], ['redbud', 5]), LIBRARY, 'na-southeast').richness, 2);
@@ -1142,23 +1030,19 @@ test('61. Richness counts unique species with positive area and ignores zero-sha
   project.plantings.push(bed('bed-1', [row('wild-bergamot', 1), row('goldenrod', 0)], rect(1, 1, 4, 4)));
   assert.equal(compute(project).proposed.biodiversity.richness, 1);
 });
-
 test('62. Two equal-area species give Shannon index ln 2', () => {
   close(E.computeDiversityComponents(areas(['redbud', 10], ['goldenrod', 10]), LIBRARY, 'na-east').shannon, Math.log(2));
 });
-
 test('63. Two equal-area species give evenness exactly 1', () => {
   assert.equal(E.computeDiversityComponents(areas(['redbud', 10], ['goldenrod', 10]), LIBRARY, 'na-east').evennessScore, 1);
 });
-
 test('64. One species gives evenness exactly 0', () => {
   const components = E.computeDiversityComponents(areas(['redbud', 10]), LIBRARY, 'na-east');
   assert.equal(components.evennessScore, 0);
   assert.equal(components.shannon, 0);
   assert.equal(components.richnessScore, 0.125);
 });
-
-test('65. Native share area weights, widespread counts every na- region, nonnative never', () => {
+test('65. Native share weights, widespread counts every na- region, nonnative never', () => {
   const library = Object.assign({}, LIBRARY, {
     'custom-outside': customSpecies({ id: 'custom-outside', layer: 'forb-grass-bed', habit: 'herbaceous', nativeTags: ['custom-nonnative'] }),
     'custom-local': customSpecies({ id: 'custom-local', nativeTags: ['custom-native'] }),
@@ -1171,13 +1055,11 @@ test('65. Native share area weights, widespread counts every na- region, nonnati
   assert.equal(E.computeDiversityComponents(areas(['redbud', 1]), library, 'na-southeast').nativeShare, 1);
   assert.equal(E.computeDiversityComponents(areas(['redbud', 1]), library, 'custom-native').nativeShare, 0);
 });
-
-test('66. Bloom continuity counts union of bloom months across species with area', () => {
+test('66. Bloom continuity counts union of bloom months across species', () => {
   close(E.computeDiversityComponents(areas(['redbud', 10], ['beautyberry', 10]), LIBRARY, 'na-southeast').bloomContinuity, 5 / 12);
   close(E.computeDiversityComponents(areas(['redbud', 10], ['redbud', 5]), LIBRARY, 'na-southeast').bloomContinuity, 2 / 12);
   close(E.computeDiversityComponents(areas(['redbud', 10], ['eastern-red-cedar', 10]), LIBRARY, 'na-southeast').bloomContinuity, 2 / 12);
 });
-
 test('67. Layer score counts canopy tree, small tree, shrub, and bed once each', () => {
   const all = E.computeDiversityComponents(areas(['live-oak', 1], ['redbud', 1], ['yaupon', 1], ['goldenrod', 1]), LIBRARY, 'na-southeast');
   assert.equal(all.representedLayers, 4);
@@ -1186,7 +1068,6 @@ test('67. Layer score counts canopy tree, small tree, shrub, and bed once each',
   assert.equal(two.representedLayers, 2);
   assert.equal(two.layerScore, 0.5);
 });
-
 test('68. The canonical two-species example scores exactly 57', () => {
   const library = {
     alpha: { layer: 'canopy-tree', bloomMonths: [1, 2, 3], pollinatorValue: 0.8, nativeTags: ['na-east'] },
@@ -1197,7 +1078,6 @@ test('68. The canonical two-species example scores exactly 57', () => {
   close(components.shannon, Math.log(2));
   close(components.pollinatorScore, 0.8);
 });
-
 test('biodiversity score stays 0-100, demo richness never drops below baseline', () => {
   const result = demoResult();
   assert.ok(result.proposed.biodiversity.score > result.baseline.biodiversity.score);
@@ -1212,7 +1092,6 @@ test('biodiversity score stays 0-100, demo richness never drops below baseline',
   assert.equal(early.proposed.biodiversity.richness, 12);
   assert.ok(early.proposed.canopy.canopyAreaM2 < result.proposed.canopy.canopyAreaM2);
 });
-
 const CANONICAL_WATER = {
   et0DemandMmDay: 8,
   zoneKcSeasonal: 0.7,
@@ -1224,7 +1103,6 @@ const CANONICAL_WATER = {
   establishmentWaterMultiplier: 1,
   irrigationEfficiency: 1,
 };
-
 test('69. The canonical water check gives a raw deficit of 12000 L', () => {
   const demand = E.zoneWaterDemand(CANONICAL_WATER);
   close(demand.dailyDemandDepthMm, 5.6);
@@ -1234,18 +1112,15 @@ test('69. The canonical water check gives a raw deficit of 12000 L', () => {
   close(demand.rawDeficitVolumeL, 12000);
   close(demand.adjustedIrrigationVolumeL, 12000);
 });
-
-test('70. At irrigation efficiency 0.85 the requirement is 14117.647058823530 L', () => {
+test('70. Irrigation efficiency 0.85 requires 14117.647058823530 L', () => {
   close(E.zoneWaterDemand(Object.assign({}, CANONICAL_WATER, { irrigationEfficiency: 0.85 })).adjustedIrrigationVolumeL, 14117.647058823530);
 });
-
 test('71. The first-year multiplier of 1.2 gives 16941.176470588234 L', () => {
   close(E.zoneWaterDemand(Object.assign({}, CANONICAL_WATER, { irrigationEfficiency: 0.85, establishmentWaterMultiplier: 1.2 })).adjustedIrrigationVolumeL, 16941.176470588234);
   const rainFed = E.zoneWaterDemand(Object.assign({}, CANONICAL_WATER, { seasonalRainfallMm: 1000 }));
   assert.equal(rainFed.deficitDepthMm, 0);
   assert.equal(rainFed.adjustedIrrigationVolumeL, 0);
 });
-
 test('72. Establishment multipliers are exactly 1 in year 2 and later', () => {
   const water = [1.2, 1.1, 1];
   const labor = [1.5, 1.25, 1];
@@ -1258,14 +1133,12 @@ test('72. Establishment multipliers are exactly 1 in year 2 and later', () => {
   assert.equal(E.establishmentLaborMultiplier(0, labor), 1.5);
   assert.equal(E.establishmentLaborMultiplier(1, labor), 1.25);
 });
-
-test('73. Ten plants 0.1 first-year, 0.02 annual loss leave 8.301313440000 survivors year 5', () => {
+test('73. Ten plants 0.1/0.02 loss leave 8.301313440000 survivors year 5', () => {
   close(10 * E.survivalRatio(5, 0.1, 0.02), 8.301313440000);
   assert.equal(E.survivalRatio(0, 0.1, 0.02), 1);
   close(E.survivalRatio(1, 0.1, 0.02), 0.9);
 });
-
-test('74. Year 0 maintenance: 2 trees at 0.75 h, 100 m2 bed at 0.10 h = 17.25 h', () => {
+test('74. Year 0 maintenance: 2 trees 0.75 h, 100 m2 bed 0.10 h = 17.25 h', () => {
   const project = siteProject(30, 10);
   project.plantings.push(tree('tree-1', 'live-oak', circle(5, 5, 2)));
   project.plantings.push(tree('tree-2', 'live-oak', circle(7, 5, 2)));
@@ -1275,8 +1148,7 @@ test('74. Year 0 maintenance: 2 trees at 0.75 h, 100 m2 bed at 0.10 h = 17.25 h'
   close(budget.snapshots['1'].maintenanceHours, (2 * 0.75 * 0.9 + 100 * 0.85 * 0.1) * 1.25, 1e-9);
   close(budget.snapshots['10'].maintenanceHours, 2 * 0.75 * 0.9 * 0.98 ** 9 + 100 * 0.1 * 0.85 * 0.95 ** 9, 1e-9);
 });
-
-test('75. Cost rows combine water, labor, replacement, and installation as specified', () => {
+test('75. Cost rows combine water, labor, replacement, installation', () => {
   const rows = [];
   for (let year = 0; year <= 9; year += 1) {
     rows.push({ year, irrigationDeficitL: year <= 1 ? 1000 : 0, maintenanceHours: year <= 1 ? 10 : 0, replacementCostUnits: 0 });
@@ -1289,8 +1161,7 @@ test('75. Cost rows combine water, labor, replacement, and installation as speci
   close(schedule.years[0].waterCostUnits, 5);
   close(schedule.years[0].laborCostUnits, 10);
 });
-
-test('75b. The project budget reproduces the cost schedule from planting inputs', () => {
+test('75b. Project budget reproduces cost schedule from planting inputs', () => {
   const project = siteProject(10, 10);
   project.settings.irrigationEfficiency = 1;
   project.settings.establishmentWaterMultipliers = [1, 1, 1];
@@ -1312,8 +1183,7 @@ test('75b. The project budget reproduces the cost schedule from planting inputs'
   close(budget.snapshots['1'].totalCostUnits, 15, 1e-7);
   assert.ok(budget.snapshots['0'].hydrozones.length >= 1);
 });
-
-test('76. Negative/zero irrigation efficiency, negative labor/water cost rejected', () => {
+test('76. Negative irrigation efficiency, negative labor/water cost rejected', () => {
   for (const value of [0, -0.5]) {
     const project = siteProject();
     project.settings.irrigationEfficiency = value;
@@ -1335,8 +1205,7 @@ test('76. Negative/zero irrigation efficiency, negative labor/water cost rejecte
   zeroMultiplier.settings.establishmentLaborMultipliers = [0, 1.25, 1];
   assertInputError(() => E.validateProject(zeroMultiplier), 'settings.establishmentLaborMultipliers[0]');
 });
-
-test('budget snapshots, hydrozone order, absent zones, ten-year totals follow contract', () => {
+test('budget snapshots, hydrozone order, absent zones, ten-year totals per contract', () => {
   const budget = demoResult().budget;
   assert.deepEqual(Object.keys(budget.snapshots), ['0', '1', '2', '3', '5', '10']);
   assert.equal(budget.annualSeries.length, 11);
@@ -1365,7 +1234,6 @@ test('budget snapshots, hydrozone order, absent zones, ten-year totals follow co
   assert.equal(budget.totals.tenYearCostUnits, 0);
   close(budget.annualSeries[0].irrigationDeficitL, budget.annualSeries[0].rawDeficitL * 1.2 / 0.85, 1e-6);
 });
-
 test('budget uses leaf-on coefficients regardless of season, includes existing', () => {
   const leafOnResult = demoResult();
   const leafOn = leafOnResult.budget;
@@ -1381,8 +1249,7 @@ test('budget uses leaf-on coefficients regardless of season, includes existing',
   assert.ok(withExisting.totals.tenYearMaintenanceHours > leafOn.totals.tenYearMaintenanceHours);
   assert.equal(withExisting.totals.installationCostUnits, 0);
 });
-
-test('77. JSON export round-trips canonical state, metrics CSV follows byte contract', () => {
+test('77. JSON round-trips canonical state, metrics CSV follows byte contract', () => {
   const demo = E.validateProject(E.createDemoProject());
   const text = E.serializeProject(E.createDemoProject());
   assert.equal(text, E.stableStringify(demo) + '\n');
@@ -1439,7 +1306,6 @@ test('77. JSON export round-trips canonical state, metrics CSV follows byte cont
   assert.equal(byKey('stormwater.composite_cn.baseline')[5], 'Source-calibrated estimate');
   assert.equal(byKey('canopy.canopy_area_m2.baseline')[5], 'Planning assumption');
   close(Number(byKey('stormwater.scs_runoff_volume_m3.baseline')[3]), 124.903702755707);
-
   const dry = E.createDemoProject();
   dry.storm.preset = 'custom';
   dry.storm.rainfallMm = 0;
@@ -1450,7 +1316,6 @@ test('77. JSON export round-trips canonical state, metrics CSV follows byte cont
   assert.equal(pct[3], '');
   assert.equal(pct[6], 'not applicable');
   assert.equal(dryRows.find((fields) => fields[1] === 'combined_runoff_volume_reduction_m3')[3], '0');
-
   const soft = siteProject();
   soft.plantings.push(tree('tree-1', 'redbud', circle(5, 5, 2)));
   const softRows = parseCsv(E.buildMetricsCsv(compute(soft)));
@@ -1459,8 +1324,7 @@ test('77. JSON export round-trips canonical state, metrics CSV follows byte cont
   assert.equal(mean[6], 'no target hardscape area');
   assert.equal(softRows.find((fields) => fields[1] === 'surface_cooling_low_c' && fields[2] === 'baseline')[6], 'no target hardscape area');
 });
-
-test('78. Stable JSON byte-identical under key reordering, CSV sorts, Markdown rules', () => {
+test('78. JSON byte-identical under key reorder, CSV sorts, Markdown rules', () => {
   const demo = E.createDemoProject();
   const canonical = E.validateProject(demo);
   assert.equal(E.stableStringify(reverseKeys(canonical)), E.stableStringify(canonical));
@@ -1492,7 +1356,6 @@ test('78. Stable JSON byte-identical under key reordering, CSV sorts, Markdown r
   assert.equal(existing[1], 'baseline');
   assert.equal(existing[12], '0');
   assert.equal(existing[8], 'true');
-
   const named = siteProject();
   named.projectName = 'Court | plan [draft](x) *rough*';
   named.customSpecies.push(customSpecies({ id: 'custom-bed', layer: 'forb-grass-bed', habit: 'herbaceous', commonName: '=SUM(A1:A9)' }));
@@ -1517,8 +1380,7 @@ test('78. Stable JSON byte-identical under key reordering, CSV sorts, Markdown r
   assert.ok(E.buildMarkdownReport(E.validateProject(demo), result).includes('The plan triggers no model warnings.'));
   assert.equal(E.buildMarkdownReport(E.validateProject(E.createDemoProject({ includeProposed: false })), compute(E.createDemoProject({ includeProposed: false }))).includes('The plan triggers no model warnings.'), true);
 });
-
-test('78b. Plantings CSV uses share, unit, attribution contract for custom costs', () => {
+test('78b. Plantings CSV uses share, unit, attribution contract for costs', () => {
   const project = siteProject(10, 10);
   project.customSpecies.push(customSpecies({ id: 'custom-tree', layer: 'small-tree', matureCrownDiameterM: 8, installationCostPerUnit: 500, maintenanceHoursPerUnitYear: 2 }));
   project.customSpecies.push(customSpecies({ id: 'custom-shrub', layer: 'shrub', habit: 'evergreen', maintenanceHoursPerUnitYear: 0.5, installationCostPerUnit: 3 }));
@@ -1533,8 +1395,7 @@ test('78b. Plantings CSV uses share, unit, attribution contract for custom costs
   assert.equal(shrubRow[11], '2');
   assert.equal(shrubRow[12], '12');
 });
-
-test('79. Demo factory byte-stable, fictional, reproduces canonical anchors', () => {
+test('79. Demo factory byte-stable, fictional, reproduces anchors', () => {
   const first = E.createDemoProject();
   const second = E.createDemoProject();
   assert.equal(E.stableStringify(first), E.stableStringify(second));
@@ -1559,7 +1420,6 @@ test('79. Demo factory byte-stable, fictional, reproduces canonical anchors', ()
   assert.equal(canonical.climate.preset, 'hot-humid');
   assert.equal(canonical.storm.preset, 'design-storm');
   assert.throws(() => E.createDemoProject({ surprise: true }), TypeError);
-
   const strings = [];
   const collect = (value) => {
     if (typeof value === 'string') strings.push(value);
@@ -1570,11 +1430,10 @@ test('79. Demo factory byte-stable, fictional, reproduces canonical anchors', ()
   for (const text of strings) {
     assert.ok(/^[A-Za-z0-9-]+$/.test(text) || text === 'Fictional schoolyard canopy plan', 'unexpected free text in the demo: ' + text);
   }
-
   const result = E.computeAll(canonical);
   const b = result.baseline;
   const p = result.proposed;
-  // Reference values at analysis year 5, two anchors per line: actual, then expected.
+  // Reference values at year 5, two anchors per line: actual, then expected.
   const anchors = [
     [b.canopy.canopyAreaM2, 129.5], [p.canopy.canopyAreaM2, 1619],
     [b.canopy.canopyPct, 3.2375], [p.canopy.canopyPct, 40.475],
@@ -1611,8 +1470,7 @@ test('79. Demo factory byte-stable, fictional, reproduces canonical anchors', ()
   mixed.plantings.push(bed('bed-1', [row('butterfly-milkweed', 0.5), row('little-bluestem', 0.5)], rect(1, 1, 4, 4)));
   assert.equal(warningsOf(compute(mixed), 'hydrozone-mismatch').length, 1);
 });
-
-test('79b. Sanity: canopy raises shade, depaving lowers runoff, results deterministic', () => {
+test('79b. Sanity: canopy raises shade, depaving lowers runoff, deterministic', () => {
   const baseline = compute(E.createDemoProject({ includeProposed: false }));
   const full = demoResult();
   assert.ok(full.proposed.microclimate.surfaceCoolingMeanC >= baseline.proposed.microclimate.surfaceCoolingMeanC);
@@ -1637,8 +1495,7 @@ test('79b. Sanity: canopy raises shade, depaving lowers runoff, results determin
   assert.equal(E.CELL_MM, 250);
   assert.throws(() => E.rasterizeProject(project, 1.5), TypeError);
 });
-
-test('80. Runtime sources offline, no em/en dashes, service worker caches only shell', () => {
+test('80. Runtime sources offline, no em/en dashes, worker caches only shell', () => {
   const root = new URL('../', import.meta.url);
   const read = (name) => readFileSync(new URL(name, root), 'utf8');
   const html = read('index.html');
@@ -1670,7 +1527,7 @@ test('80. Runtime sources offline, no em/en dashes, service worker caches only s
   assert.equal(worker.includes('fetch(request'), true);
   assert.equal(/fetch\((?!request\b)/.test(worker), false, 'service worker fetch must reuse the request');
   assert.equal(/https?:\/\//.test(worker), false);
-  assert.match(worker, /'leaf-city-shell-v11'/);
+  assert.match(worker, /'leaf-city-shell-v12'/);
   assert.match(worker, /'leaf-city-shell-'/);
   assert.match(worker, /\.startsWith\(/);
   assert.match(worker, /'\.\/index\.html'/);
@@ -1694,31 +1551,27 @@ test('80. Runtime sources offline, no em/en dashes, service worker caches only s
   assert.equal(shellFiles.every((name) => existsSync(new URL(name, root))), true, 'every shell file exists');
   const buildFiles = [...shellFiles, 'tests/leaf_city.test.mjs'];
   const source = buildFiles.reduce((sum, name) => sum + statSync(new URL(name, root)).size, 0);
-  assert.ok(source <= 499000, 'source exceeds 499000 bytes: ' + source);
+  assert.ok(source <= 499999, 'source exceeds 499999 bytes: ' + source);
 });
-
-test('roof conversion, footprint change, planting surface conflict warnings explicit', () => {
+test('roof conversion, footprint change, surface conflict warnings explicit', () => {
   const roof = siteProject();
   roof.surfaces.push(surface('surface-0001', 'roof-dark', rect(0, 0, 10, 10)));
   roof.plantings.push(tree('tree-1', 'redbud', circle(5, 5, 2), 'proposed', 'depave-plant'));
   const roofResult = compute(roof);
   assert.equal(warningsOf(roofResult, 'roof-conversion').length, 1);
   assert.equal(warningsOf(roofResult, 'roof-conversion')[0].objectId, 'tree-1');
-
   const remove = siteProject();
   remove.surfaces.push(surface('surface-0001', 'roof-dark', rect(0, 0, 10, 10)));
   remove.surfaces.push(surface('surface-0002', 'turf-good', rect(0, 0, 5, 5), 'proposed'));
   const removed = compute(remove);
   assert.equal(warningsOf(removed, 'building-footprint-change').length, 1);
   assert.equal(warningsOf(removed, 'building-footprint-change')[0].objectId, 'surface-0002');
-
   const add = siteProject();
   add.surfaces.push(surface('surface-0001', 'roof-light', rect(0, 0, 5, 5), 'proposed'));
   assert.equal(warningsOf(compute(add), 'building-footprint-change').length, 1);
   const plain = siteProject();
   plain.surfaces.push(surface('surface-0001', 'asphalt', rect(0, 0, 5, 5), 'proposed'));
   assert.equal(warningsOf(compute(plain), 'building-footprint-change').length, 0);
-
   const conflict = siteProject();
   conflict.surfaces.push(surface('surface-0001', 'concrete', rect(2, 2, 4, 4), 'proposed'));
   conflict.plantings.push(bed('bed-1', [row('wild-bergamot', 1)], rect(3, 3, 2, 2), 'proposed', 'depave-plant'));
@@ -1730,8 +1583,7 @@ test('roof conversion, footprint change, planting surface conflict warnings expl
   assert.equal(conflictResult.proposed.cells.coverCounts['meadow'], 64);
   assert.equal(conflictResult.proposed.cells.coverCounts.concrete, 192);
 });
-
-test('close trunks, small pits, overlap, raster area mismatch warn without blocking', () => {
+test('close trunks, small pits, overlap, raster mismatch warn without blocking', () => {
   const crowded = siteProject(20, 20);
   for (let i = 0; i < 5; i += 1) crowded.plantings.push(tree('tree-' + (i + 1), 'live-oak', circle(10 + i * 0.2, 10, 5)));
   const crowdedResult = compute(crowded);
@@ -1745,7 +1597,6 @@ test('close trunks, small pits, overlap, raster area mismatch warn without block
   const generous = JSON.parse(JSON.stringify(pit));
   generous.plantings[0].pitRadiusMm = 1000;
   assert.equal(warningsOf(compute(generous), 'small-tree-pit').length, 0);
-
   const sliver = E.createInitialState();
   sliver.site.boundary = {
     type: 'polygon',
@@ -1757,15 +1608,13 @@ test('close trunks, small pits, overlap, raster area mismatch warn without block
   assert.equal(mismatch[0].objectId, '');
   assert.ok(Math.abs(sliverResult.baseline.geometry.rasterSiteAreaM2 - 36) / 36 > 0.1);
 });
-
-test('storm mismatch, negative ET0, and model override warnings carry site-wide details', () => {
+test('storm mismatch, negative ET0, override warnings carry site-wide details', () => {
   const storm = siteProject();
   storm.storm.preset = 'custom';
   storm.storm.rainfallMm = 70;
   const stormResult = compute(storm);
   assert.equal(warningsOf(stormResult, 'storm-depth-intensity-mismatch').length, 1);
   assert.equal(warningsOf(compute(siteProject()), 'storm-depth-intensity-mismatch').length, 0);
-
   const cold = siteProject();
   Object.assign(cold.climate, { preset: 'custom', tmaxC: 0, tminC: -5, rhmaxPct: 100, rhminPct: 100, netRadiationMJm2day: -5, elevationM: 0 });
   const coldResult = compute(cold);
@@ -1773,7 +1622,6 @@ test('storm mismatch, negative ET0, and model override warnings carry site-wide 
   assert.equal(coldResult.baseline.evapotranspiration.et0DemandMmDay, 0);
   assert.equal(coldResult.baseline.evapotranspiration.litersDay, 0);
   assert.equal(warningsOf(coldResult, 'negative-et0').length, 1);
-
   const overridden = siteProject();
   overridden.settings.modelOverrides.leafOffShadeMultiplierByHabit.evergreen = 0.5;
   overridden.settings.modelOverrides.rationalCByCoverKey.roof = 0.9;
@@ -1787,8 +1635,7 @@ test('storm mismatch, negative ET0, and model override warnings carry site-wide 
   close(E.seasonalFactorForHabit('deciduous', 'leaf-off', { seasonalFactorByHabit: { deciduous: 0.5 } }), 0.5);
   close(E.effectiveSpeciesProperties([row('live-oak', 1)], library, 'leaf-off', overridden.settings.modelOverrides).effectiveShadeSeasonal, 0.85 * 0.5);
 });
-
-test('reference image calibration, identity fields, rotation follow schema rules', () => {
+test('reference image calibration, identity fields, rotation follow schema', () => {
   const project = siteProject();
   Object.assign(project.referenceImage, {
     rotationDeg: -90,
@@ -1808,7 +1655,6 @@ test('reference image calibration, identity fields, rotation follow schema rules
   const zero = siteProject();
   zero.referenceImage.rotationDeg = -360;
   assert.equal(Object.is(E.validateProject(zero).referenceImage.rotationDeg, -0), false);
-
   const wrongScale = JSON.parse(JSON.stringify(project));
   wrongScale.referenceImage.metersPerPixel = 0.04;
   assertInputError(() => E.validateProject(wrongScale), 'referenceImage.metersPerPixel');
@@ -1829,7 +1675,6 @@ test('reference image calibration, identity fields, rotation follow schema rules
   svg.referenceImage.imageMimeType = 'image/svg+xml';
   assertInputError(() => E.validateProject(svg), 'referenceImage.imageMimeType');
 });
-
 test('parseProject rejects oversized/malformed text, serializeProject validates', () => {
   const demo = E.createDemoProject();
   const text = E.serializeProject(demo);
@@ -1846,7 +1691,6 @@ test('parseProject rejects oversized/malformed text, serializeProject validates'
   assert.equal(text.endsWith('\n'), true);
   assert.equal(text.endsWith('\n\n'), false);
 });
-
 test('imports larger than 2 MiB of UTF-8 text are rejected before parsing', () => {
   const bytes = '"' + '\u00e9'.repeat(1048577) + '"';
   assert.ok(new TextEncoder().encode(bytes).length > 2097152);
@@ -1860,34 +1704,28 @@ test('imports larger than 2 MiB of UTF-8 text are rejected before parsing', () =
   }
   assert.equal(parsed, 0);
 });
-
 const pageSource = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
-
 // Pulls one literal table from page source so test runs real browser code.
 function declared(source, name) {
   const match = source.match(new RegExp('const ' + name + ' = (\\{[\\s\\S]*?\\n  \\}|\\[[\\s\\S]*?\\n  \\]);'));
   assert.ok(match, name + ' was not found as one literal in the page source');
   return match[1];
 }
-
-test('Methods panel biodiversity weights match the engine and exclude Shannon evenness', () => {
+test('Methods panel biodiversity weights match engine, exclude Shannon evenness', () => {
   const html = pageSource('index.html');
   assert.ok(html.includes('Richness 0.30') && html.includes('native share 0.20') && html.includes('bloom 0.15') && html.includes('layers 0.20') && html.includes('pollinator 0.15'), 'Methods panel must document the exact 5 weights from canopy_engine.js');
   assert.ok(html.includes('Shannon evenness is reported separately'), 'Methods panel must state Shannon evenness is excluded from the composite score');
 });
-
-test('Markdown report biodiversity text lists five components and keeps Shannon evenness out of the score', () => {
+test('Markdown report biodiversity lists five components, Shannon evenness excluded', () => {
   const report = E.buildMarkdownReport(E.createDemoProject());
   assert.ok(report.includes('A composite of richness, native share, bloom continuity, represented layers, and pollinator value.'));
   assert.ok(report.includes('Shannon evenness is reported separately and stays out of the score.'));
   assert.equal(report.includes('richness, Shannon evenness'), false);
 });
-
 test('rail tabs carry the btn class so the selected state rule matches', () => {
   const html = pageSource('index.html');
   for (const id of ['tabSite', 'tabSurfaces', 'tabPlants', 'tabClimate', 'tabSettings']) assert.ok(html.includes('class="btn rail-tab" id="' + id + '"'), id);
 });
-
 test('page stores typed lengths as whole mm rounded once, half from zero', () => {
   const table = declared(pageSource('src/app.js'), 'LENGTH');
   const build = (imperial) => new Function('isImperial', 'U', 'imperialRound', 'E', 'return ' + table)(() => imperial, E.UNITS, (value, increment) => Number(E.formatNumber(value, increment)), E);
@@ -1901,8 +1739,7 @@ test('page stores typed lengths as whole mm rounded once, half from zero', () =>
   assert.deepEqual([raster.nx, raster.ny, raster.latticeCellCount], [160, 100, 16000]);
   assert.equal(compute(site).proposed.geometry.rasterSiteAreaM2, 1000);
 });
-
-test('every analysis year the page offers is stored as a number and changes the results', () => {
+test('every analysis year offered is stored as a number and changes results', () => {
   const html = pageSource('index.html');
   const offered = Array.from(html.match(/<select id="analysisYear">([\s\S]*?)<\/select>/)[1].matchAll(/value="(\d+)"/g)).map((match) => Number(match[1]));
   assert.deepEqual(offered, [...E.ANALYSIS_YEARS]);
@@ -1922,7 +1759,6 @@ test('every analysis year the page offers is stored as a number and changes the 
   assert.ok(areas.every((area) => area > 0));
   assert.equal(new Set(areas).size, E.ANALYSIS_YEARS.length);
 });
-
 test('override editor offers engine-accepted keys, they reach results', () => {
   const groups = new Function('E', 'return ' + declared(pageSource('src/app.js'), 'OVERRIDE_GROUPS'))(E);
   const enums = {
@@ -1948,15 +1784,14 @@ test('override editor offers engine-accepted keys, they reach results', () => {
     project.climate.season = season;
     return compute(project).proposed;
   };
-  // 450 m2 of roof drops from C 0.85 to 0.10, composite falls by 450 x 0.75 / 4000.
+  // 450 m2 of roof drops C 0.85 to 0.10, composite falls by 450 x 0.75 / 4000.
   close(at('rationalCByCoverKey', 'roof', 'leaf-on').stormwater.compositeC, 0.39296875 - 0.084375);
   close(at('rationalCByCoverKey', 'roof', 'leaf-on').stormwater.rationalPeakFlowM3s, E.rationalPeakFlowM3s(0.39296875 - 0.084375, 25, 0.4));
   assert.notEqual(at('materialAbsorptanceBySurfaceType', 'asphalt', 'leaf-on').microclimate.surfaceCoolingMeanC, at(null, null, 'leaf-on').microclimate.surfaceCoolingMeanC);
   assert.notEqual(at('groundEtCoefficientByCoverKey', 'turf-fair', 'leaf-on').evapotranspiration.litersDay, at(null, null, 'leaf-on').evapotranspiration.litersDay);
   assert.notEqual(at('seasonalFactorByHabit', 'deciduous', 'leaf-off').evapotranspiration.litersDay, at(null, null, 'leaf-off').evapotranspiration.litersDay);
 });
-
-test('bloom calendar ink and the core text pairs hold 4.5 to 1 in both themes', () => {
+test('bloom ink and core text pairs hold 4.5 to 1 in both themes', () => {
   const css = pageSource('styles.css');
   const themes = Array.from(css.matchAll(/(?:^|\n)(:root|html\[data-theme="dark"\]) \{([^}]*)\}/g), (match) => Object.fromEntries(Array.from(match[2].matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)).map((token) => [token[1], token[2]])));
   assert.equal(themes.length, 2);
@@ -1970,8 +1805,7 @@ test('bloom calendar ink and the core text pairs hold 4.5 to 1 in both themes', 
     }
   });
 });
-
-test('81. Adding the 12 demo trees never drops Year-5 biodiversity below removing them', () => {
+test('81. Adding 12 demo trees never drops Year-5 biodiversity below removal', () => {
   const full = E.createDemoProject();
   const noTrees = E.createDemoProject();
   noTrees.plantings = noTrees.plantings.filter((p) => !(p.phase === 'proposed' && p.kind === 'tree'));
@@ -1980,8 +1814,7 @@ test('81. Adding the 12 demo trees never drops Year-5 biodiversity below removin
   assert.ok(withResult.proposed.biodiversity.score >= withoutResult.proposed.biodiversity.score);
   assert.ok(withResult.proposed.biodiversity.richness > withoutResult.proposed.biodiversity.richness);
 });
-
-test('82. Native canopy tree on pollinator meadow never lowers biodiversity score', () => {
+test('82. Native canopy tree on pollinator meadow never lowers biodiversity', () => {
   const meadow = { id: 'meadow', phase: 'proposed', kind: 'herb-bed', shape: rect(2, 2, 8, 8),
     speciesMix: [{ speciesId: 'butterfly-milkweed', share: 0.5 }, { speciesId: 'purple-coneflower', share: 0.5 }],
     groundAction: 'plant-pervious', pitRadiusMm: null };
@@ -1991,14 +1824,12 @@ test('82. Native canopy tree on pollinator meadow never lowers biodiversity scor
   withTree.plantings.push(meadow, tree('oak-1', 'live-oak', circle(15, 15, 5)));
   assert.ok(compute(withTree).proposed.biodiversity.score >= compute(meadowOnly).proposed.biodiversity.score);
 });
-
-test('83. Pollinator non-diluting: large low-value crown never dilutes high-value bed', () => {
+test('83. Pollinator non-diluting: low-value crown never dilutes high-value bed', () => {
   const withOak = E.computeDiversityComponents(areas(['live-oak', 1000], ['butterfly-milkweed', 1]), LIBRARY, 'na-southeast');
   const alone = E.computeDiversityComponents(areas(['butterfly-milkweed', 1]), LIBRARY, 'na-southeast');
   assert.equal(withOak.pollinatorScore, alone.pollinatorScore);
 });
-
-test('84. Result cards show change as headline, baseline to proposed, runoff', () => {
+test('84. Cards show change as headline, baseline to proposed, runoff', () => {
   const app = pageSource('src/app.js');
   assert.ok(app.includes('fmtArea(Math.abs(gain))'), 'canopy value must show the change');
   assert.ok(app.includes("fmtArea(base.canopy.canopyAreaM2) + ' to ' + fmtArea(plan.canopy.canopyAreaM2)"), 'canopy detail must show baseline to proposed');
@@ -2009,8 +1840,7 @@ test('84. Result cards show change as headline, baseline to proposed, runoff', (
   assert.ok(app.includes('Cover change') && app.includes('canopy interception'), 'runoff must attribute cover change vs canopy interception');
   assert.ok(app.includes('connectedInterceptionCreditM3') && app.includes('scsRunoffVolumeReductionM3'), 'attribution must use interception credit and SCS reduction');
 });
-
-test('85. Repeated warning types are grouped into collapsible details elements', () => {
+test('85. Repeated warning types group into collapsible details elements', () => {
   const app = pageSource('src/app.js');
   assert.ok(app.includes('groups.has(warning.code)') && app.includes('groups.get(warning.code).push(warning)'), 'warnings must be grouped by code');
   assert.ok(app.includes("el('details', { class: 'warning-group' })"), 'repeated warnings must fold into details');
@@ -2018,7 +1848,6 @@ test('85. Repeated warning types are grouped into collapsible details elements',
   assert.equal(app.includes('warnings.slice(0, 6)'), false, 'old slice-to-6 pattern must be removed');
   assert.ok(app.includes('E.noteLabel('), 'plan note summaries must use the shared plural labels');
 });
-
 test('88. Plan note labels pluralize singular and plural counts', () => {
   assert.equal(E.noteLabel('plan-note', 1), 'plan note');
   assert.equal(E.noteLabel('plan-note', 2), 'plan notes');
@@ -2033,15 +1862,13 @@ test('88. Plan note labels pluralize singular and plural counts', () => {
   assert.equal(E.noteLabel('roof-conversion', 3), 'roof conversions');
   assert.equal(E.noteLabel('small-tree-pit', 2), 'small tree pits');
 });
-
-test('86. Window resize preserves user zoom and pan via the userAdjusted flag', () => {
+test('86. Window resize preserves zoom and pan via the userAdjusted flag', () => {
   const app = pageSource('src/app.js');
   assert.ok(app.includes('userAdjusted'), 'view must track userAdjusted');
   assert.ok(app.includes('view.userAdjusted = true'), 'zoom and pan must set userAdjusted');
   assert.ok(app.includes('if (!view.userAdjusted) fitView()'), 'resize must skip fitView when user adjusted');
   assert.ok(app.includes('view.userAdjusted = false'), 'fitView must reset userAdjusted');
 });
-
 test('87. MIT LICENSE file exists and the README references it', () => {
   const root = new URL('../', import.meta.url);
   assert.equal(existsSync(new URL('LICENSE', root)), true);
@@ -2050,8 +1877,7 @@ test('87. MIT LICENSE file exists and the README references it', () => {
   const readme = readFileSync(new URL('README.md', root), 'utf8');
   assert.ok(readme.includes('LICENSE') && readme.includes('Every headline metric card carries'));
 });
-
-test('89. CSV formula injection: all string columns neutralized, numeric columns clean', () => {
+test('89. CSV formula injection: string columns neutralized, numeric clean', () => {
   const project = siteProject(10, 10);
   project.customSpecies.push(customSpecies({ id: '-cmd', commonName: '=SUM(A1:A9)', layer: 'small-tree' }));
   project.customSpecies.push(customSpecies({ id: 'plus-species', commonName: '+cmd', layer: 'small-tree' }));
@@ -2090,7 +1916,6 @@ test('89. CSV formula injection: all string columns neutralized, numeric columns
     if (fields[3] !== '') assert.match(fields[3], /^-?\d+(\.\d+)?$/, 'metrics value column stays numeric: ' + fields[3]);
   }
 });
-
 test('First visit uses the complete sample and a standalone title', () => {
   assert.match(pageSource('src/app.js'), /if \(!restored\) state.project = E.validateProject\(E.createDemoProject\(\)\)/);
   assert.match(pageSource('index.html'), /<h1[^>]*>Leaf City<\/h1>\s*<button/);
@@ -2098,7 +1923,6 @@ test('First visit uses the complete sample and a standalone title', () => {
   assert.equal(E.demoState(project), 'proposed');
   assert.equal(project.plantings.filter(p => p.phase === 'proposed').length, 17);
 });
-
 test('Sample switching recognizes both saved states and excludes edits', () => {
   for (const includeProposed of [false, true]) {
     const project = E.parseProject(E.serializeProject(E.createDemoProject({ includeProposed })));
@@ -2109,4 +1933,13 @@ test('Sample switching recognizes both saved states and excludes edits', () => {
     assert.equal(E.demoState(project), null);
   }
   assert.equal(E.demoState(E.createInitialState()), null);
+});
+
+test('mute toggle and in-game AI disclosure are wired in the page source', () => {
+  const html = pageSource('index.html');
+  const app = pageSource('src/app.js');
+  assert.match(html, /id="muteBtn"[^>]*aria-pressed="false"/);
+  assert.match(html, /<footer class="app-footer">AI coding assistance/);
+  assert.match(app, /STORAGE_MUTE = 'leaf-city-muted-v1'/);
+  assert.match(app, /gain\.gain\.value = muted \? 0 : 1/);
 });

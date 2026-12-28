@@ -202,7 +202,7 @@ async function main() {
     });
     for (const domain of ['Page', 'Runtime', 'Log', 'Network', 'DOM']) await cdp.send(domain + '.enable', {}, sid);
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-      source: 'window.__revokedUrls = 0; const originalRevoke = URL.revokeObjectURL.bind(URL); URL.revokeObjectURL = (url) => { window.__revokedUrls += 1; return originalRevoke(url); };',
+      source: 'window.__revokedUrls = 0; const originalRevoke = URL.revokeObjectURL.bind(URL); URL.revokeObjectURL = (url) => { window.__revokedUrls += 1; return originalRevoke(url); }; window.__gains = []; if (window.AudioContext) { const originalCreateGain = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { const node = originalCreateGain.call(this); window.__gains.push(node); return node; }; }',
     }, sid);
     mkdirSync(DOWNLOADS);
     await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: DOWNLOADS, eventsEnabled: true });
@@ -713,7 +713,7 @@ async function main() {
     check('the autosaved plan is restored after a reload', Boolean(await waitFor(() => text('#coordinateHint'), (value) => value && value.includes('Restored'), 'the restore message')));
 
     // Offline reload through the service worker
-    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v11') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
+    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v12') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
     ignoreNetwork = true;
     await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sid);
     await cdp.send('Page.reload', {}, sid);
@@ -1022,6 +1022,43 @@ async function main() {
     await evaluate(() => document.getElementById('judgeDemoBtn').focus());
     await key('z', 2);
     check('Ctrl+Z outside a text field still undoes the last plan change', await settles(savedProject, (project) => project && project.projectName !== 'Typed by the smoke test', 'undo of the name'), await text('#toastRegion'));
+
+    // Mute toggle, interface sounds, and the in-game AI disclosure
+    const muteState = () => evaluate(() => ({
+      pressed: document.getElementById('muteBtn').getAttribute('aria-pressed'),
+      label: document.getElementById('muteState').textContent,
+      stored: localStorage.getItem('leaf-city-muted-v1'),
+      master: window.__gains && window.__gains.length ? window.__gains[0].gain.value : null,
+    }));
+    check('the game UI carries the AI disclosure footer', await evaluate(() => {
+      const footer = document.querySelector('.app-footer');
+      return Boolean(footer) && footer.textContent.includes('AI coding assistance') && footer.getClientRects().length > 0;
+    }));
+    for (const [width, height] of [[640, 360], [960, 540], [390, 844], [1280, 800]]) {
+      await setViewport(width, height);
+      const spot = await evaluate(() => {
+        const button = document.getElementById('muteBtn').getBoundingClientRect();
+        const footer = document.querySelector('.app-footer');
+        return { w: Math.round(button.width), h: Math.round(button.height), top: Math.round(button.top), overflow: document.documentElement.scrollWidth - window.innerWidth, footer: Boolean(footer) && footer.getClientRects().length > 0, page: document.documentElement.scrollHeight };
+      });
+      check('mute button near the top and disclosure present at ' + width + 'x' + height + ' with no sideways overflow', spot.w > 0 && spot.top >= 0 && spot.top < 120 && spot.overflow <= 0 && spot.footer && (width > 759 || spot.h >= 44), JSON.stringify(spot));
+      if (width === 1280) check('the page still does not scroll at 1280 by 800 with the footer', spot.page <= 801, String(spot.page));
+    }
+    await setViewport(1440, 900);
+    await evaluate(() => document.getElementById('muteBtn').focus());
+    await key('Enter');
+    const keyMuted = await muteState();
+    check('the mute toggle works from the keyboard and persists', keyMuted.pressed === 'true' && keyMuted.label === 'Muted' && keyMuted.stored === '1', JSON.stringify(keyMuted));
+    await clickSelector('#muteBtn');
+    const unmutedOnce = await muteState();
+    check('unmuting restores the label and a live master gain', unmutedOnce.pressed === 'false' && unmutedOnce.label === 'On' && unmutedOnce.stored === '0' && unmutedOnce.master === 1, JSON.stringify(unmutedOnce));
+    await clickSelector('#muteBtn');
+    const mutedTwice = await muteState();
+    check('muting silences the master gain immediately', mutedTwice.pressed === 'true' && mutedTwice.master === 0, JSON.stringify(mutedTwice));
+    await cdp.send('Page.reload', {}, sid);
+    await loaded();
+    const afterReload = await muteState();
+    check('the muted choice survives a reload', afterReload.pressed === 'true' && afterReload.label === 'Muted' && afterReload.stored === '1', JSON.stringify(afterReload));
 
     check('no console errors, page errors, or failed requests', problems.length === 0, problems.join(' | '));
     exitCode = failures === 0 ? 0 : 1;

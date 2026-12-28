@@ -1,10 +1,10 @@
-// Leaf City service worker. Caches only the static shell for offline use. Shell GET requests are network-first with cache fallback.
+// Leaf City service worker. Static shell cache, network-first with cache fallback.
 (function () {
   'use strict';
   const CACHE_PREFIX = 'leaf-city-shell-';
-  const CACHE_NAME = 'leaf-city-shell-v11';
+  const CACHE_NAME = 'leaf-city-shell-v12';
   const SHELL_ENTRIES = ['./', './index.html', './styles.css', './src/app.js', './src/canopy_engine.js', './sw.js'];
-  // Cache keys drop query and hash so versioned and plain URLs share one entry.
+  // Keys drop query and hash so versioned and plain URLs share one entry.
   function cacheKey(url) {
     const parsed = new URL(url);
     parsed.search = '';
@@ -15,7 +15,7 @@
     const scope = self.registration.scope;
     return new Set(SHELL_ENTRIES.map((entry) => cacheKey(new URL(entry, scope).href)));
   }
-  // Only complete same-origin 200 responses may enter the cache.
+  // Only same-origin 200 responses may enter the cache.
   function isCacheable(response) {
     return Boolean(response) && response.status === 200 && response.type === 'basic';
   }

@@ -3,6 +3,7 @@
   const E = globalThis.LeafCityEngine;
   const STORAGE_PROJECT = 'leaf-city-project-v1';
   const STORAGE_THEME = 'leaf-city-theme-v1';
+  const STORAGE_MUTE = 'leaf-city-muted-v1';
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const HISTORY_LIMIT = 50;
   const AUTOSAVE_MS = 250;
@@ -73,6 +74,7 @@
     highlightedMetric: null,
     compare: false,
     theme: 'auto',
+    muted: false,
     draft: null,
     measure: null,
     calibrating: false,
@@ -96,7 +98,7 @@
     return colorCache[name];
   }
   const imperialRound = (value, increment) => Number(E.formatNumber(value, increment));
-  // Folded to millionth of mm first, exact tie like 0.5005 m rounds half from zero.
+  // Millionth of mm folded first; tie 0.5005 m rounds half from zero.
   const LENGTH = {
     show: (mm) => (isImperial() ? imperialRound(U.mmToFeet(mm), 0.01) : Number(E.formatNumber(mm / 1000, 0.001))),
     parse: (value) => Math.floor((isImperial() ? Math.round(Math.abs(value * U.mmPerFoot) * 1e6) : Math.round(Math.abs(value * 1000) * 1e6)) / 1e6 + 0.5) * Math.sign(value || 1),
@@ -160,7 +162,7 @@
     if (text === '0') return '0 ' + unit;
     return (value > 0 ? '+' : '-') + text + ' ' + unit;
   }
-  // A reduction below zero is an increase, never worded as negative less.
+  // Sub-zero reduction is an increase, never worded as negative less.
   function reductionText(reduction, percent, format) {
     if (reduction === 0) return 'no change yet';
     return (percent === null ? format(Math.abs(reduction)) : num(Math.abs(percent), 0.1) + '%') + (reduction < 0 ? ' more' : ' less');
@@ -188,6 +190,7 @@
     document.querySelectorAll('[aria-invalid="true"]').forEach((node) => node.removeAttribute('aria-invalid'));
   }
   function showValidationError(error, control) {
+    blip(220, 140);
     const region = $('validationRegion');
     clear(region);
     region.hidden = false;
@@ -203,7 +206,7 @@
     }
     region.scrollIntoView({ block: 'nearest' });
   }
-  // Dismissing hides message, leaves field error state. Focus moves to coordinate editor or Select.
+  // Dismissing hides message, keeps field error state. Focus moves to editor or Select.
   function dismissValidation() {
     const region = $('validationRegion');
     const held = region.contains(document.activeElement);
@@ -718,7 +721,7 @@
     const boundary = state.project.site.boundary;
     if (!boundary) {
       addLabel(svg, view.width / 2, view.height / 2, 'Draw a rectangular site to begin', { 'text-anchor': 'middle', 'font-size': 16 });
-      // Boundary being drawn is still shown so corners and size visible before Enter.
+      // Draft boundary stays shown so corners and size show before Enter.
       renderDraft(svg);
       return;
     }
@@ -1251,13 +1254,13 @@
     return isTextEntry(target) || Boolean(target && target.tagName === 'SELECT');
   }
   const sitsIn = (node, selector) => node instanceof Element && Boolean(node.closest(selector));
-  // Keyboard button press reports click with detail 0, moving focus into draft coordinates.
+  // Keyboard press reports click with detail 0, moving focus into draft coordinates.
   const fromButton = (event) => ({ seed: true, focusFields: event.detail === 0 });
   function onKeyDown(event) {
     const key = event.key;
     const mod = event.metaKey || event.ctrlKey;
     if (mod && (key === 'z' || key === 'Z' || key === 'y' || key === 'Y')) {
-      // A field keeps its own undo, so plan history never runs from inside one.
+      // A field keeps its own undo, so plan history never runs inside one.
       if (isTextEntry(event.target)) return;
       const redo = key === 'y' || key === 'Y' || event.shiftKey;
       event.preventDefault();
@@ -1282,7 +1285,7 @@
       return;
     }
     if (isTypingTarget(event.target)) {
-      // Enter applies coordinates. Shift+Enter adds a vertex line.
+      // Enter applies coordinates. Shift+Enter adds a vertex.
       if (key === 'Enter' && !event.shiftKey && event.target.closest('#coordinateEditor')) {
         event.preventDefault();
         applyCoordinates();
@@ -1295,7 +1298,7 @@
       return;
     }
     if (key === 'Enter') {
-      // A pointer-drawn shape finishes on Enter, ahead of any focused button.
+      // A pointer-drawn shape finishes on Enter, ahead of a focused button.
       if (state.draft && state.draft.pointer) {
         event.preventDefault();
         finishDraft();
@@ -1315,7 +1318,7 @@
       renderMap();
     }
   }
-  // Pavement read from proposed plan before planting. Planting over proposed surface depaves like existing.
+  // Pavement reads from proposed plan. Planting over proposed surface depaves like existing.
   function sealedAt(x, y) {
     const cells = state.result ? state.result.proposed.cells : null;
     if (!cells) return false;
@@ -1398,15 +1401,16 @@
       candidate.plantings.push(created);
     }
     if (!commitCandidate(candidate)) {
-      // Refused draft stays on map with editor open for correction and retry.
+      // Refused draft stays on map, editor open for correction and retry.
       draft.invalid = true;
       state.draft = draft;
       renderMap();
       renderInspector();
       return false;
     }
+    blip(660, 90);
     if (created) {
-      // Commit redraws without draft. Focus returns to Enter field so keyboard editing continues.
+      // Commit redraws without draft; focus returns to Enter field for keyboard editing.
       selectObject(target, created.id);
       if (held && $(held)) $(held).focus();
       toast('Added ' + (target === 'planting' ? plantingLabel(created) : surfaceLabel(created)) + '.');
@@ -1441,7 +1445,7 @@
   function renderInspector() {
     const editor = $('coordinateEditor');
     const fields = $('coordinateFields');
-    // Focus stays on same coordinate field across redraws so Enter and Tab keep working.
+    // Focus stays on the same field across redraws so Enter and Tab work.
     const held = fields.contains(document.activeElement) ? document.activeElement.id : '';
     clear(fields);
     const selected = state.selection ? findObject(state.selection.kind, state.selection.id) : null;
@@ -1735,7 +1739,7 @@
     { id: 'waterCost', path: 'settings.waterCostPerM3', kind: 'number' },
     { id: 'includeExisting', path: 'settings.includeExistingInBudget', kind: 'checkbox' },
   ];
-  // Each group offers engine-accepted keys (table rows, not raster keys).
+  // Each group offers engine-accepted keys (table rows, not raster).
   const OVERRIDE_GROUPS = [
     { key: 'rationalCByCoverKey', label: 'Runoff coefficient by cover', keys: () => Object.keys(E.RATIONAL_C_TABLE) },
     { key: 'materialAbsorptanceBySurfaceType', label: 'Solar absorptance by surface', keys: () => Object.keys(E.MATERIALS) },
@@ -2302,7 +2306,7 @@
       setRailCollapsed(false);
       setHeaderOpen(false);
     } else if (!wasNarrow) {
-      // On phone sheet starts closed so map visible until tools asked for.
+      // On phone the sheet starts closed so the map stays visible.
       setRailCollapsed(true);
     }
     activateGroup(state.activeGroup, true);
@@ -2978,6 +2982,56 @@
     if (typeof media.addEventListener === 'function') media.addEventListener('change', onChange);
     else if (typeof media.addListener === 'function') media.addListener(onChange);
   }
+  let sound = null;
+  function blip(frequency, ms) {
+    if (state.muted) return;
+    try {
+      if (!sound) {
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        if (!Ctor) return;
+        const ctx = new Ctor();
+        const gain = ctx.createGain();
+        gain.connect(ctx.destination);
+        sound = { ctx, gain };
+      }
+      if (sound.ctx.state === 'suspended') sound.ctx.resume().catch(() => {});
+      const osc = sound.ctx.createOscillator();
+      const env = sound.ctx.createGain();
+      const start = sound.ctx.currentTime;
+      osc.frequency.value = frequency;
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.exponentialRampToValueAtTime(0.05, start + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + ms / 1000);
+      osc.connect(env);
+      env.connect(sound.gain);
+      osc.start(start);
+      osc.stop(start + ms / 1000 + 0.02);
+    } catch (error) {
+      // Sound is decorative and never breaks the app.
+    }
+  }
+  function syncMute() {
+    $('muteBtn').setAttribute('aria-pressed', String(state.muted));
+    $('muteState').textContent = state.muted ? 'Muted' : 'On';
+  }
+  function setMuted(muted) {
+    state.muted = muted;
+    try {
+      localStorage.setItem(STORAGE_MUTE, muted ? '1' : '0');
+    } catch (error) {
+      // Mute still applies this session without storage.
+    }
+    if (sound) sound.gain.gain.value = muted ? 0 : 1;
+    syncMute();
+  }
+  function restoreMuted() {
+    try {
+      state.muted = localStorage.getItem(STORAGE_MUTE) === '1';
+    } catch (error) {
+      state.muted = false;
+    }
+    syncMute();
+  }
   function openMethods() {
     const first = $('methodsHeading').parentElement.querySelector('.methods');
     if (!first) return;
@@ -3024,7 +3078,7 @@
         setNotesOpen(false);
         $('compareSection').scrollIntoView({ block: 'nearest' });
         $('yearComparison').scrollIntoView({ block: 'nearest' });
-        // Bars take panel below impact cards, never scrolling cards out.
+        // Bars take panel below cards, never scrolling cards out.
         const panel = $('evidencePanel');
         const lift = $('impactCards').getBoundingClientRect().top - panel.getBoundingClientRect().top;
         if (lift < 0) panel.scrollTop += lift;
@@ -3241,6 +3295,11 @@
       if (event.target === $('exportMenu')) $('exportMenu').close();
     });
     $('themeBtn').addEventListener('click', cycleTheme);
+    $('muteBtn').addEventListener('click', () => {
+      setMuted(!state.muted);
+      if (!state.muted) blip(660, 90);
+      announce(state.muted ? 'Sound muted.' : 'Sound on.');
+    });
     $('guideBackBtn').addEventListener('click', () => { setGuideStep(guideStep - 1); focusGuideAction(); });
     $('guideNextBtn').addEventListener('click', () => { setGuideStep(guideStep + 1); focusGuideAction(); });
     $('guideFinishBtn').addEventListener('click', () => {
@@ -3269,6 +3328,7 @@
     wireEvents();
     wireHeader();
     restoreTheme();
+    restoreMuted();
     const restored = restoreSavedProject();
     if (!restored) state.project = E.validateProject(E.createDemoProject());
     applyLayout();

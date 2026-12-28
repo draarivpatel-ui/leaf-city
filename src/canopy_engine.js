@@ -1,7 +1,6 @@
-// Leaf City canopy engine. Pure deterministic domain logic: units, raster, science, validation, demo, serialization, exports.
+// Leaf City engine. Deterministic domain logic: units, raster, science, validation, demo, serialization, exports.
 (function () {
   'use strict';
-
   const VERSION = '1.0.0';
   const CELL_MM = 250;
   const CELL_AREA_M2 = 0.0625;
@@ -27,7 +26,6 @@
   const LAI_CAP = 8;
   const LEAF_STORAGE_MM = 0.2;
   const OUTSIDE_CELL = 255;
-
   const SURFACE_TYPES = Object.freeze([
     'asphalt', 'bare-compacted', 'concrete', 'pavers', 'roof-dark', 'roof-generic',
     'roof-light', 'turf-fair', 'turf-good', 'turf-poor',
@@ -55,10 +53,8 @@
   const BUDGET_SNAPSHOT_YEARS = Object.freeze([0, 1, 2, 3, 5, 10]);
   const UNIT_MODES = Object.freeze(['metric', 'imperial']);
   const HYDROZONES = Object.freeze(['high', 'medium', 'low']);
-
   const COVER_INDEX = Object.freeze(Object.fromEntries(RASTER_COVER_KEYS.map((key, i) => [key, i])));
   const IMPLICIT_NAME = 'impervious';
-
   function isImperviousCover(coverKey) {
     return coverKey === 'asphalt' || coverKey === 'concrete' || coverKey === 'pavers' ||
       coverKey === 'roof-dark' || coverKey === 'roof-light' || coverKey === 'roof-generic';
@@ -69,7 +65,6 @@
   function isTargetHardscapeCover(coverKey) {
     return isImperviousCover(coverKey);
   }
-
   // Cover to NRCS curve-number row.
   const CN_ROW_FOR_COVER = Object.freeze({
     'roof-dark': IMPLICIT_NAME,
@@ -86,7 +81,6 @@
     'brush-good': 'brush-good',
     meadow: 'meadow',
   });
-
   // Cover to FHWA Rational Method row.
   const RATIONAL_ROW_FOR_COVER = Object.freeze({
     'roof-dark': 'roof',
@@ -103,7 +97,6 @@
     'brush-good': 'planted-open-space',
     meadow: 'planted-open-space',
   });
-
   // Cover to ground ET override key.
   const ET_KEY_FOR_COVER = Object.freeze({
     'roof-dark': IMPLICIT_NAME,
@@ -120,7 +113,6 @@
     'brush-good': 'open-space-good',
     meadow: 'open-space-good',
   });
-
   const CN_TABLE = Object.freeze({
     impervious: Object.freeze({ A: 98, B: 98, C: 98, D: 98 }),
     'open-space-poor': Object.freeze({ A: 68, B: 79, C: 86, D: 89 }),
@@ -134,7 +126,6 @@
     'woods-fair': Object.freeze({ A: 36, B: 60, C: 73, D: 79 }),
     'woods-good': Object.freeze({ A: 30, B: 55, C: 70, D: 77 }),
   });
-
   const RATIONAL_C_TABLE = Object.freeze({
     'asphalt-street': 0.825,
     'brick-pavers': 0.775,
@@ -144,7 +135,6 @@
     unimproved: 0.200,
     'heavy-soil-lawn': 0.200,
   });
-
   const MATERIALS = Object.freeze({
     asphalt: 0.90,
     concrete: 0.65,
@@ -153,7 +143,6 @@
     'roof-light': 0.45,
     'roof-generic': 0.75,
   });
-
   const GROUND_ET_COEFFICIENTS = Object.freeze({
     'turf-good': 0.80,
     'turf-fair': 0.75,
@@ -162,16 +151,13 @@
     'open-space-good': 0.75,
     impervious: 0.00,
   });
-
   const SEASONAL_FACTORS = Object.freeze({
     deciduous: Object.freeze({ leafOn: 1, leafOff: 0.25 }),
     evergreen: Object.freeze({ leafOn: 1, leafOff: 0.85 }),
     herbaceous: Object.freeze({ leafOn: 1, leafOff: 0.15 }),
   });
-
   const SHADE_SEASONAL_MULTIPLIERS = Object.freeze({ deciduous: 0.35, evergreen: 0.90, herbaceous: 0 });
   const INTERCEPTION_LEAF_FRACTIONS = Object.freeze({ deciduous: 0.20, evergreen: 0.90, herbaceous: 0 });
-
   const BUDGET_DEFAULTS = deepFreeze({
     layerDefaults: {
       'canopy-tree': { maturityYears: 7, maintenanceHoursPerUnitYear: 0.75, firstYearLossFraction: 0.10, annualLossFraction: 0.02 },
@@ -185,51 +171,42 @@
     hydrozoneHighKc: 0.70,
     hydrozoneMediumKc: 0.55,
   });
-
   const CLIMATE_PRESETS = deepFreeze({
     'hot-humid': { tmaxC: 34, tminC: 22, rhmaxPct: 85, rhminPct: 35, windMps: 2, netRadiationMJm2day: 20, elevationM: 15 },
     'hot-dry': { tmaxC: 38, tminC: 20, rhmaxPct: 35, rhminPct: 10, windMps: 3, netRadiationMJm2day: 24, elevationM: 300 },
     'mild-humid': { tmaxC: 27, tminC: 17, rhmaxPct: 90, rhminPct: 55, windMps: 2, netRadiationMJm2day: 16, elevationM: 20 },
     'cool-bright': { tmaxC: 21, tminC: 10, rhmaxPct: 85, rhminPct: 50, windMps: 2.5, netRadiationMJm2day: 11, elevationM: 100 },
   });
-
   const STORM_PRESETS = deepFreeze({
     'small-steady-rain': { rainfallMm: 10, intensityMmPerHour: 5, durationHours: 2 },
     'long-rain': { rainfallMm: 30, intensityMmPerHour: 5, durationHours: 6 },
     'design-storm': { rainfallMm: 75, intensityMmPerHour: 25, durationHours: 3 },
     cloudburst: { rainfallMm: 50, intensityMmPerHour: 50, durationHours: 1 },
   });
-
   const CLIMATE_PRESET_KEYS = Object.freeze(['tmaxC', 'tminC', 'rhmaxPct', 'rhminPct', 'windMps', 'netRadiationMJm2day', 'elevationM']);
   const STORM_PRESET_KEYS = Object.freeze(['rainfallMm', 'intensityMmPerHour', 'durationHours']);
-
   const CLIMATE_DEFAULT_ID = 'hot-humid';
   const STORM_DEFAULT_ID = 'design-storm';
-
   function deepFreeze(value) {
     if (value === null || typeof value !== 'object') return value;
     const keys = Object.keys(value);
     for (let i = 0; i < keys.length; i += 1) deepFreeze(value[keys[i]]);
     return Object.freeze(value);
   }
-
   function clamp(value, low, high) {
     return Math.min(high, Math.max(low, value));
   }
-
   function roundHalfAwayFromZero(value) {
     const abs = Math.abs(value);
     if (abs > 4503599627370496) return value;
     const rounded = Math.floor(abs + 0.5);
     return value < 0 || Object.is(value, -0) ? -rounded : rounded;
   }
-
   function decimalsOf(increment) {
     const text = String(increment);
     const dot = text.indexOf('.');
     return dot === -1 ? 0 : text.length - dot - 1;
   }
-
   function trimFixed(text) {
     if (text.indexOf('.') === -1) return text;
     let end = text.length;
@@ -237,22 +214,19 @@
     if (text.charAt(end - 1) === '.') end -= 1;
     return text.slice(0, end);
   }
-
   function formatNumber(value, increment) {
     if (value === null || value === undefined || !Number.isFinite(value)) return 'not applicable';
     let text = trimFixed(Number(value).toFixed(decimalsOf(increment)));
     if (text === '-0') text = '0';
     return text;
   }
-
   function formatExportNumber(value) {
     if (value === null || value === undefined) return '';
     let text = trimFixed(Number(value).toFixed(12));
     if (text === '-0' || text === '') text = '0';
     return text;
   }
-
-  // Plan note label with singular and plural forms, like "1 shape clipped" and "5 shapes clipped".
+  // Plan note label, singular and plural, like "1 shape clipped" and "5 shapes clipped".
   function noteLabel(code, count) {
     const words = code.split('-');
     const last = words[words.length - 1];
@@ -261,23 +235,19 @@
     if (last === 'trunks') return words.join(' ');
     return words.slice(0, -1).join(' ') + ' ' + last + (/(s|x|z|ch|sh)$/.test(last) ? 'es' : 's');
   }
-
   function bytesCompare(a, b) {
     if (a < b) return -1;
     if (a > b) return 1;
     return 0;
   }
-
   function hasOwn(object, key) {
     return Object.prototype.hasOwnProperty.call(object, key);
   }
-
   function isPlainObject(value) {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
     const proto = Object.getPrototypeOf(value);
     return proto === Object.prototype || proto === null;
   }
-
   const units = deepFreeze({
     mmPerFoot: 304.8,
     mmPerInch: 25.4,
@@ -301,7 +271,6 @@
     squareFeetToM2(squareFeet) { return squareFeet * 0.09290304; },
     m2ToSquareFeet(m2) { return m2 / 0.09290304; },
   });
-
   const SPECIES_ROWS = [
     { id: 'live-oak', scientificName: 'Quercus virginiana', layer: 'canopy-tree', habit: 'evergreen', matureCrownDiameterM: 18, crownHeightM: 9, defaultLAI: 4.6, shadeInterception: 0.85, kcMid: 0.72, bloomMonths: [3, 4], pollinatorValue: 0.25, nativeTags: ['na-southeast', 'na-south-central'] },
     { id: 'red-maple', scientificName: 'Acer rubrum', layer: 'canopy-tree', habit: 'deciduous', matureCrownDiameterM: 15, crownHeightM: 8, defaultLAI: 4.4, shadeInterception: 0.84, kcMid: 0.72, bloomMonths: [2, 3, 4], pollinatorValue: 0.35, nativeTags: ['na-east', 'na-central', 'na-southeast', 'na-south-central'] },
@@ -317,7 +286,6 @@
     { id: 'little-bluestem', scientificName: 'Schizachyrium scoparium', layer: 'forb-grass-bed', habit: 'herbaceous', matureCrownDiameterM: 0.5, crownHeightM: 0.9, defaultLAI: 1.4, shadeInterception: 0.15, kcMid: 0.52, bloomMonths: [8, 9, 10], pollinatorValue: 0.45, nativeTags: ['na-widespread'] },
     { id: 'goldenrod', scientificName: 'Solidago nemoralis', layer: 'forb-grass-bed', habit: 'herbaceous', matureCrownDiameterM: 0.5, crownHeightM: 0.8, defaultLAI: 1.6, shadeInterception: 0.20, kcMid: 0.60, bloomMonths: [8, 9, 10], pollinatorValue: 0.90, nativeTags: ['na-widespread', 'na-east', 'na-central'] },
   ];
-
   function buildSpeciesRecord(row) {
     return {
       id: row.id,
@@ -340,10 +308,8 @@
       annualLossFraction: null,
     };
   }
-
   const SPECIES = deepFreeze(SPECIES_ROWS.map(buildSpeciesRecord));
   const SPECIES_BY_ID = deepFreeze(Object.fromEntries(SPECIES.map((record) => [record.id, record])));
-
   function assertStableValue(value, ancestors) {
     const type = typeof value;
     if (value === null || type === 'boolean' || type === 'string') return;
@@ -363,7 +329,6 @@
     }
     ancestors.delete(value);
   }
-
   function sortStableKeys(value) {
     if (Array.isArray(value)) return value.map(sortStableKeys);
     if (isPlainObject(value)) {
@@ -374,16 +339,13 @@
     }
     return value;
   }
-
   function stableStringify(value) {
     assertStableValue(value, new Set());
     return JSON.stringify(sortStableKeys(value), null, 2);
   }
-
   function saturatedVaporPressureKpa(tempC) {
     return 0.6108 * Math.exp((17.27 * tempC) / (tempC + 237.3));
   }
-
   // FAO-56 Penman-Monteith reference ET for a daily time step.
   function computeReferenceEvapotranspiration(climate) {
     const svpMax = saturatedVaporPressureKpa(climate.tmaxC);
@@ -409,13 +371,11 @@
       gammaKpaC,
     };
   }
-
   function growthFraction(year, maturityYears) {
     if (year >= maturityYears) return 1;
     return INITIAL_CROWN_FRACTION + (1 - INITIAL_CROWN_FRACTION) *
       (1 - Math.exp(-3 * year / maturityYears)) / (1 - Math.exp(-3));
   }
-
   // Nowak 1996 open-grown deciduous leaf-area regression with bias correction.
   function estimateNowakLeafArea(input) {
     const crownHeightM = input.crownHeightM;
@@ -452,28 +412,24 @@
       lai: leafAreaM2 / crownProjectionM2,
     };
   }
-
   function seasonalFactorForHabit(habit, season, modelOverrides) {
     if (season === 'leaf-on') return 1;
     const overrides = modelOverrides ? modelOverrides.seasonalFactorByHabit : undefined;
     if (overrides && hasOwn(overrides, habit)) return overrides[habit];
     return SEASONAL_FACTORS[habit].leafOff;
   }
-
   function shadeMultiplierForHabit(habit, season, modelOverrides) {
     if (season === 'leaf-on') return 1;
     const overrides = modelOverrides ? modelOverrides.leafOffShadeMultiplierByHabit : undefined;
     if (overrides && hasOwn(overrides, habit)) return overrides[habit];
     return SHADE_SEASONAL_MULTIPLIERS[habit];
   }
-
   function leafFractionForHabit(habit, season, modelOverrides) {
     if (season === 'leaf-on') return 1;
     const overrides = modelOverrides ? modelOverrides.leafOffLeafFractionByHabit : undefined;
     if (overrides && hasOwn(overrides, habit)) return overrides[habit];
     return INTERCEPTION_LEAF_FRACTIONS[habit];
   }
-
   function resolveSpeciesDefaults(species) {
     const defaults = BUDGET_DEFAULTS.layerDefaults[species.layer];
     return {
@@ -483,7 +439,6 @@
       annualLossFraction: species.annualLossFraction === null ? defaults.annualLossFraction : species.annualLossFraction,
     };
   }
-
   function effectiveSpeciesProperties(speciesMix, speciesById, season, modelOverrides) {
     let effectiveKc = 0;
     let effectiveLAI = 0;
@@ -524,7 +479,6 @@
       effectiveInstallationCostPerUnit,
     };
   }
-
   function combineShadeInterception(shadeValues) {
     let transmission = 1;
     for (let i = 0; i < shadeValues.length; i += 1) {
@@ -532,17 +486,14 @@
     }
     return Math.min(SHADE_CAP, 1 - transmission);
   }
-
   function absorptanceForSurface(surfaceType, modelOverrides) {
     const overrides = modelOverrides ? modelOverrides.materialAbsorptanceBySurfaceType : undefined;
     if (overrides && hasOwn(overrides, surfaceType)) return overrides[surfaceType];
     return MATERIALS[surfaceType];
   }
-
   function solarFactorForRadiation(netRadiationMJm2day) {
     return clamp(Math.max(0, netRadiationMJm2day) / 20, 0, 1.1);
   }
-
   // Surface-shade screening credit for hardscape/roof cell under canopy.
   function estimateSurfaceCooling(input) {
     const alpha = absorptanceForSurface(input.surfaceType, input.modelOverrides);
@@ -552,7 +503,6 @@
     const surfaceDeltaC = Math.min(25, 25 * effectiveShade * materialFactor * solarFactor);
     return { surfaceDeltaC, alpha, materialFactor, solarFactor };
   }
-
   function estimateAirTemperatureBenefit(input) {
     const effectiveVegetationAreaM2 = input.canopyUnionAreaM2 + 0.5 * input.lowVegetationOnlyAreaM2;
     const cover = Math.min(1, effectiveVegetationAreaM2 / input.rasterSiteAreaM2);
@@ -566,12 +516,10 @@
       highC: Math.min(5, centralC * 1.4),
     };
   }
-
   function scsAbstractionInches(curveNumber) {
     const sIn = 1000 / curveNumber - 10;
     return { sIn, iaIn: 0.2 * sIn };
   }
-
   // NRCS runoff equation, inches in, millimeters out.
   function scsRunoffDepthMm(rainfallMm, curveNumber) {
     const pIn = rainfallMm / 25.4;
@@ -580,11 +528,9 @@
     const excess = pIn - abstraction.iaIn;
     return (excess ** 2 / (excess + abstraction.sIn)) * 25.4;
   }
-
   function lookupCurveNumber(coverKey, soilGroup) {
     return CN_TABLE[coverKey][soilGroup];
   }
-
   function weightedMean(entries) {
     let numerator = 0;
     let weight = 0;
@@ -595,11 +541,9 @@
     if (!weight) throw new RangeError('weightedMean needs a positive total weight');
     return numerator / weight;
   }
-
   function rationalPeakFlowM3s(cComposite, intensityMmPerHour, areaHectares) {
     return cComposite * intensityMmPerHour * areaHectares / 360;
   }
-
   function interceptionForCell(input) {
     const k = input.hasTree ? 0.7 : 0.3;
     const canopyFraction = 1 - Math.exp(-k * input.cellLAI);
@@ -612,19 +556,16 @@
       interceptionL: interceptionMm * CELL_AREA_M2,
     };
   }
-
   function isNativeForRegion(species, regionTag) {
     if (regionTag === 'custom-native') return species.nativeTags.includes('custom-native');
     if (species.nativeTags.includes(regionTag)) return true;
     return species.nativeTags.includes('na-widespread') && regionTag.slice(0, 3) === 'na-';
   }
-
   function hydrozoneForKc(kc) {
     if (kc >= BUDGET_DEFAULTS.hydrozoneHighKc) return 'high';
     if (kc >= BUDGET_DEFAULTS.hydrozoneMediumKc) return 'medium';
     return 'low';
   }
-
   function computeDiversityComponents(speciesAreas, speciesById, regionTag) {
     const combined = new Map();
     for (let i = 0; i < speciesAreas.length; i += 1) {
@@ -665,7 +606,7 @@
     const nativeShare = nativeArea / totalPlantedArea;
     const bloomContinuity = bloomMonths.size / 12;
     const layerScore = layers.size / 4;
-    // Area-weighted evenness reported, excluded from score so native strata never lower total.
+    // Area-weighted evenness reported, excluded from score so native strata never lower it.
     const score = 100 * (0.30 * richnessScore + 0.20 * nativeShare +
       0.15 * bloomContinuity + 0.20 * layerScore + 0.15 * pollinatorScore);
     return {
@@ -681,7 +622,6 @@
       score,
     };
   }
-
   function zeroDiversity() {
     return {
       richness: 0,
@@ -696,28 +636,22 @@
       score: 0,
     };
   }
-
   function survivalRatio(year, firstYearLossFraction, annualLossFraction) {
     if (year === 0) return 1;
     return (1 - firstYearLossFraction) * (1 - annualLossFraction) ** (year - 1);
   }
-
   function establishmentWaterMultiplier(year, multipliers) {
     return year <= 2 ? multipliers[year] : multipliers[2];
   }
-
   function establishmentLaborMultiplier(year, multipliers) {
     return year <= 2 ? multipliers[year] : multipliers[2];
   }
-
   function evapotranspirationLitersPerDay(et0DemandMmDay, coefficient, areaM2) {
     return Math.max(0, et0DemandMmDay) * coefficient * areaM2;
   }
-
   function latentEnergyKwhDay(litersPerDay) {
     return litersPerDay * 2.45 / 3.6;
   }
-
   function zoneWaterDemand(input) {
     const dailyDemandDepthMm = input.et0DemandMmDay * input.zoneKcSeasonal;
     const seasonalDemandDepthMm = dailyDemandDepthMm * input.growingSeasonDays;
@@ -737,7 +671,6 @@
       adjustedIrrigationVolumeL,
     };
   }
-
   // Water, labor, replacement, total generic cost per annual row.
   function computeCostSchedule(annualRows, installationCostUnits, waterCostPerM3, laborRatePerHour) {
     let tenYearCostUnits = 0;
@@ -759,24 +692,19 @@
     });
     return { years, tenYearCostUnits };
   }
-
-  // Lattice geometry. Centers at (250i+125, 250j+125) mm; exact integer comparison.
-
+  // Lattice geometry. Centers at (250i+125, 250j+125) mm; exact integer compare.
   function firstCenterAtOrAfter(mm) {
     return Math.ceil((mm - 125) / CELL_MM);
   }
-
   function lastCenterAtOrBefore(mm) {
     return Math.floor((mm - 125) / CELL_MM);
   }
-
   function isqrtFloor(value) {
     let root = Math.floor(Math.sqrt(value));
     while (root * root > value) root -= 1;
     while ((root + 1) * (root + 1) <= value) root += 1;
     return root;
   }
-
   function shapeBounds(shape) {
     if (shape.type === 'rect') {
       return { minX: shape.x, minY: shape.y, maxX: shape.x + shape.w, maxY: shape.y + shape.h };
@@ -797,7 +725,6 @@
     }
     return { minX, minY, maxX, maxY };
   }
-
   function shapeLatticeRows(shape) {
     const bounds = shapeBounds(shape);
     return {
@@ -807,14 +734,12 @@
       j1: lastCenterAtOrBefore(bounds.maxY),
     };
   }
-
   function supBelowQuotient(numerator, denominator) {
     const quotient = Math.trunc(numerator / denominator);
     const remainder = numerator - denominator * quotient;
     if (remainder === 0) return quotient - 1;
     return (numerator < 0) !== (denominator < 0) ? quotient - 1 : quotient;
   }
-
   function mergeRanges(ranges) {
     if (ranges.length <= 1) return ranges;
     ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -829,7 +754,6 @@
     }
     return merged;
   }
-
   // Scanline column ranges. Center included if on edge or odd intersections to its right.
   function polygonRowRanges(points, cy) {
     const count = points.length;
@@ -865,7 +789,6 @@
     }
     return mergeRanges(ranges);
   }
-
   function shapeRowRanges(shape, j, rows) {
     if (shape.type === 'rect') return [[rows.i0, rows.i1]];
     if (shape.type === 'circle') {
@@ -877,7 +800,6 @@
     }
     return polygonRowRanges(shape.points, CELL_MM * j + 125);
   }
-
   function visitShapeRows(shape, handler) {
     const rows = shapeLatticeRows(shape);
     for (let j = rows.j0; j <= rows.j1; j += 1) {
@@ -885,7 +807,6 @@
       if (ranges.length > 0) handler(j, ranges);
     }
   }
-
   function collectShapeCells(shape, grid) {
     const out = [];
     visitShapeRows(shape, (j, ranges) => {
@@ -902,7 +823,6 @@
     });
     return Uint32Array.from(out);
   }
-
   function countShapeCells(shape) {
     let count = 0;
     visitShapeRows(shape, (j, ranges) => {
@@ -912,7 +832,6 @@
     });
     return count;
   }
-
   function idealShapeAreaM2(shape) {
     if (shape.type === 'rect') return shape.w * shape.h / 1000000;
     if (shape.type === 'circle') return 0;
@@ -925,7 +844,6 @@
     }
     return Math.abs(twice) / 2000000;
   }
-
   function buildGrid(boundary) {
     const bounds = shapeBounds(boundary);
     const nx = Math.ceil(bounds.maxX / CELL_MM);
@@ -943,11 +861,9 @@
     }
     return { nx, ny, mask, boundaryCellIndices: indices };
   }
-
   function escapeRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
-
   function nextId(kindIds, allIds, prefix) {
     const used = new Set(allIds);
     const pattern = new RegExp('^' + escapeRegExp(prefix) + '([0-9]+)$');
@@ -966,7 +882,6 @@
       candidate += 1n;
     }
   }
-
   function createDefaultSettings() {
     return {
       irrigationEfficiency: 0.85,
@@ -989,15 +904,12 @@
       },
     };
   }
-
   function createDefaultClimate() {
     return Object.assign({ preset: CLIMATE_DEFAULT_ID, season: 'leaf-on' }, CLIMATE_PRESETS[CLIMATE_DEFAULT_ID]);
   }
-
   function createDefaultStorm() {
     return Object.assign({ preset: STORM_DEFAULT_ID }, STORM_PRESETS[STORM_DEFAULT_ID]);
   }
-
   function createDefaultReferenceImage() {
     return {
       opacity: 0.45,
@@ -1012,7 +924,6 @@
       imageHeightPx: null,
     };
   }
-
   function createInitialState() {
     return {
       version: 1,
@@ -1033,12 +944,10 @@
       referenceImage: createDefaultReferenceImage(),
     };
   }
-
   function mm(meters) {
     return Math.round(meters * 1000);
   }
-
-  // Only an intact sample may be switched without confirming replacement.
+  // Only an intact sample switches without confirming replacement.
   function demoState(project) {
     if (!project.site.boundary) return null;
     const includeProposed = project.plantings.some((item) => item.phase === 'proposed');
@@ -1047,11 +956,9 @@
     if (serializeProject(project) !== serializeProject(demo)) return null;
     return includeProposed ? 'proposed' : 'existing';
   }
-
   function demoRect(x, y, w, h) {
     return { type: 'rect', x: mm(x), y: mm(y), w: mm(w), h: mm(h) };
   }
-
   function demoTree(id, phase, x, y, radius) {
     return {
       id,
@@ -1063,7 +970,6 @@
       pitRadiusMm: TREE_PIT_DEFAULT_MM,
     };
   }
-
   function createDemoProject(options) {
     if (options !== undefined && options !== null) {
       if (!isPlainObject(options)) throw new TypeError('createDemoProject accepts one optional options object');
@@ -1152,7 +1058,6 @@
     }
     return project;
   }
-
   const TOP_LEVEL_KEYS = ['version', 'projectName', 'site', 'surfaces', 'plantings', 'customSpecies', 'climate', 'storm', 'settings', 'referenceImage'];
   const SITE_KEYS = ['boundary', 'defaultGround', 'soilGroup', 'regionTag', 'displayUnits'];
   const SURFACE_KEYS = ['id', 'phase', 'surfaceType', 'shape'];
@@ -1190,7 +1095,6 @@
   const ID_PATTERN = /^[a-z0-9-]+$/;
   const MAX_IMAGE_BYTES = 10485760;
   const MAX_IMAGE_PIXELS = 6000;
-
   function inputError(field, message, details) {
     const error = new Error(message);
     error.name = 'INPUT_ERROR';
@@ -1199,19 +1103,15 @@
     error.details = details || {};
     return error;
   }
-
   function joinPath(path, key) {
     return path ? path + '.' + key : key;
   }
-
   function fail(field, message, details) {
     throw inputError(field, message, details);
   }
-
   function requirePlainObject(value, path, label) {
     if (!isPlainObject(value)) fail(path, label + ' must be an object');
   }
-
   function rejectUnknownKeys(object, path, allowed) {
     const allowedSet = new Set(allowed);
     const unknown = Object.keys(object).filter((key) => !allowedSet.has(key)).sort(bytesCompare);
@@ -1219,42 +1119,34 @@
       fail(joinPath(path, unknown[0]), 'Unknown key ' + joinPath(path, unknown[0]));
     }
   }
-
   function requireKey(object, key, path) {
     if (!hasOwn(object, key)) fail(joinPath(path, key), 'Missing required key ' + joinPath(path, key));
   }
-
   function requireNumber(object, key, path) {
     const value = object[key];
     if (typeof value !== 'number' || !Number.isFinite(value)) {
       fail(joinPath(path, key), joinPath(path, key) + ' must be a finite number');
     }
   }
-
   function requireInteger(object, key, path) {
     requireNumber(object, key, path);
     if (!Number.isInteger(object[key])) fail(joinPath(path, key), joinPath(path, key) + ' must be a whole number');
   }
-
   function requireBoolean(object, key, path) {
     if (typeof object[key] !== 'boolean') fail(joinPath(path, key), joinPath(path, key) + ' must be true or false');
   }
-
   function requireString(object, key, path) {
     if (typeof object[key] !== 'string') fail(joinPath(path, key), joinPath(path, key) + ' must be text');
   }
-
   function requireArray(object, key, path) {
     if (!Array.isArray(object[key])) fail(joinPath(path, key), joinPath(path, key) + ' must be an array');
   }
-
   function requireEnum(object, key, path, allowed) {
     const value = object[key];
     if (typeof value !== 'string' || !allowed.includes(value)) {
       fail(joinPath(path, key), joinPath(path, key) + ' must be one of ' + allowed.join(', '));
     }
   }
-
   function requireNumberOrNull(object, key, path) {
     const value = object[key];
     if (value === null) return;
@@ -1262,13 +1154,11 @@
       fail(joinPath(path, key), joinPath(path, key) + ' must be a finite number or null');
     }
   }
-
   function requireCoordinate(value, field) {
     if (typeof value !== 'number' || !Number.isFinite(value) || value < -MAX_COORD_MM || value > MAX_COORD_MM) {
       fail(field, field + ' must be a finite number between -1000000 and 1000000 millimeters');
     }
   }
-
   function validateShapeStructure(shape, path, allowedTypes) {
     requirePlainObject(shape, path, 'Shape');
     const type = shape.type;
@@ -1301,18 +1191,14 @@
       requireCoordinate(point.y, joinPath(pointPath, 'y'));
     }
   }
-
   function validateStructure(project) {
     requirePlainObject(project, '', 'Project');
     const knownTop = new Set(TOP_LEVEL_KEYS);
     const unknownTop = Object.keys(project).filter((key) => !knownTop.has(key)).sort(bytesCompare);
-
     requireKey(project, 'version', '');
     requireInteger(project, 'version', '');
-
     requireKey(project, 'projectName', '');
     requireString(project, 'projectName', '');
-
     requireKey(project, 'site', '');
     requirePlainObject(project.site, 'site', 'Site');
     rejectUnknownKeys(project.site, 'site', SITE_KEYS);
@@ -1326,7 +1212,6 @@
     requireEnum(project.site, 'regionTag', 'site', SITE_REGION_TAGS);
     requireKey(project.site, 'displayUnits', 'site');
     requireEnum(project.site, 'displayUnits', 'site', UNIT_MODES);
-
     requireKey(project, 'surfaces', '');
     requireArray(project, 'surfaces', '');
     if (project.surfaces.length > MAX_SURFACES) fail('surfaces', 'A project may hold at most 500 surfaces');
@@ -1344,7 +1229,6 @@
       requireKey(surface, 'shape', path);
       validateShapeStructure(surface.shape, joinPath(path, 'shape'), ['rect', 'circle', 'polygon']);
     }
-
     requireKey(project, 'plantings', '');
     requireArray(project, 'plantings', '');
     if (plantingsTooMany(project)) fail('plantings', 'A project may hold at most 500 plantings');
@@ -1379,7 +1263,6 @@
       requireKey(planting, 'pitRadiusMm', path);
       requireNumberOrNull(planting, 'pitRadiusMm', path);
     }
-
     requireKey(project, 'customSpecies', '');
     requireArray(project, 'customSpecies', '');
     if (project.customSpecies.length > MAX_CUSTOM_SPECIES) fail('customSpecies', 'A project may hold at most 100 custom species');
@@ -1418,7 +1301,6 @@
       requireNumberOrNull(species, 'firstYearLossFraction', path);
       requireNumberOrNull(species, 'annualLossFraction', path);
     }
-
     requireKey(project, 'climate', '');
     requirePlainObject(project.climate, 'climate', 'Climate');
     rejectUnknownKeys(project.climate, 'climate', CLIMATE_KEYS);
@@ -1426,7 +1308,6 @@
     requireEnum(project.climate, 'preset', 'climate', Object.keys(CLIMATE_PRESETS).concat(['custom']));
     requireEnum(project.climate, 'season', 'climate', SEASONS);
     for (let k = 2; k < CLIMATE_KEYS.length; k += 1) requireNumber(project.climate, CLIMATE_KEYS[k], 'climate');
-
     requireKey(project, 'storm', '');
     requirePlainObject(project.storm, 'storm', 'Storm');
     rejectUnknownKeys(project.storm, 'storm', STORM_KEYS);
@@ -1435,7 +1316,6 @@
     requireNumber(project.storm, 'rainfallMm', 'storm');
     requireNumber(project.storm, 'intensityMmPerHour', 'storm');
     requireNumber(project.storm, 'durationHours', 'storm');
-
     requireKey(project, 'settings', '');
     requirePlainObject(project.settings, 'settings', 'Settings');
     rejectUnknownKeys(project.settings, 'settings', SETTINGS_KEYS);
@@ -1479,7 +1359,6 @@
       const entries = Object.keys(project.settings.modelOverrides[key]);
       for (let m = 0; m < entries.length; m += 1) requireNumber(project.settings.modelOverrides[key], entries[m], path);
     }
-
     requireKey(project, 'referenceImage', '');
     requirePlainObject(project.referenceImage, 'referenceImage', 'Reference image');
     rejectUnknownKeys(project.referenceImage, 'referenceImage', REFERENCE_IMAGE_KEYS);
@@ -1502,14 +1381,11 @@
     requireNumberOrNull(image, 'imageByteSize', 'referenceImage');
     requireNumberOrNull(image, 'imageWidthPx', 'referenceImage');
     requireNumberOrNull(image, 'imageHeightPx', 'referenceImage');
-
     if (unknownTop.length > 0) fail(unknownTop[0], 'Unknown key ' + unknownTop[0]);
   }
-
   function plantingsTooMany(project) {
     return Array.isArray(project.plantings) && project.plantings.length > MAX_PLANTINGS;
   }
-
   function cloneData(value) {
     if (typeof value === 'number') return Object.is(value, -0) ? 0 : value;
     if (Array.isArray(value)) return value.map(cloneData);
@@ -1521,7 +1397,6 @@
     }
     return value;
   }
-
   function roundShape(shape) {
     if (shape.type === 'rect') {
       shape.x = roundHalfAwayFromZero(shape.x);
@@ -1539,7 +1414,6 @@
       }
     }
   }
-
   function translateShape(shape, dx, dy) {
     if (shape.type === 'rect') {
       shape.x += dx;
@@ -1554,14 +1428,12 @@
       }
     }
   }
-
   function canonicalizeRotation(degrees) {
     const wrapped = degrees % 360;
     const positive = wrapped < 0 ? wrapped + 360 : wrapped;
     return positive === 0 ? 0 : positive;
   }
-
-  // Normalizes names, geometry, mix order, shares, tags, rotation, origin on clone after structural pass.
+  // Normalizes names, geometry, mix order, shares, tags, rotation, origin on clone.
   function canonicalize(project) {
     project.projectName = project.projectName.trim();
     for (let i = 0; i < project.customSpecies.length; i += 1) {
@@ -1603,7 +1475,6 @@
     }
     return project;
   }
-
   function validateText(value, field, maxLength, allowEmpty) {
     if (!allowEmpty && value.length === 0) fail(field, field + ' must not be empty');
     if (value.length > maxLength) fail(field, field + ' must be at most ' + maxLength + ' characters');
@@ -1614,13 +1485,11 @@
       }
     }
   }
-
   function validateId(value, field) {
     if (value.length === 0 || value.length > 64 || !ID_PATTERN.test(value)) {
       fail(field, field + ' must use 1 to 64 lowercase letters, digits, or hyphens');
     }
   }
-
   function rangeCheck(object, key, path, low, high, lowInclusive, highInclusive) {
     const value = object[key];
     const below = lowInclusive ? value < low : value <= low;
@@ -1629,15 +1498,12 @@
       fail(joinPath(path, key), joinPath(path, key) + ' must be between ' + low + ' and ' + high);
     }
   }
-
   function presetMatches(value, preset, keys) {
     return keys.every((key) => value[key] === preset[key]);
   }
-
   function validateRangeRules(project) {
     if (project.version !== 1) fail('version', 'Unsupported project version ' + project.version);
     validateText(project.projectName, 'projectName', 80, true);
-
     for (let i = 0; i < project.customSpecies.length; i += 1) {
       const species = project.customSpecies[i];
       const path = 'customSpecies[' + i + ']';
@@ -1676,7 +1542,6 @@
       if (species.firstYearLossFraction !== null) rangeCheck(species, 'firstYearLossFraction', path, 0, 1, true, true);
       if (species.annualLossFraction !== null) rangeCheck(species, 'annualLossFraction', path, 0, 1, true, true);
     }
-
     const climate = project.climate;
     rangeCheck(climate, 'tmaxC', 'climate', -60, 60, true, true);
     rangeCheck(climate, 'tminC', 'climate', -60, 60, true, true);
@@ -1690,7 +1555,6 @@
     if (climate.preset !== 'custom' && !presetMatches(climate, CLIMATE_PRESETS[climate.preset], CLIMATE_PRESET_KEYS)) {
       fail('climate.preset', 'Altered values must use the custom climate preset');
     }
-
     const storm = project.storm;
     rangeCheck(storm, 'rainfallMm', 'storm', 0, 2000, true, true);
     rangeCheck(storm, 'intensityMmPerHour', 'storm', 0, 500, true, true);
@@ -1698,7 +1562,6 @@
     if (storm.preset !== 'custom' && !presetMatches(storm, STORM_PRESETS[storm.preset], STORM_PRESET_KEYS)) {
       fail('storm.preset', 'Altered values must use the custom storm preset');
     }
-
     const settings = project.settings;
     rangeCheck(settings, 'irrigationEfficiency', 'settings', 0, 1, false, true);
     rangeCheck(settings, 'effectiveRainFraction', 'settings', 0, 1, true, true);
@@ -1732,19 +1595,15 @@
       }
     }
   }
-
   function orientation(ax, ay, bx, by, cx, cy) {
     return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
   }
-
   function onSegment(ax, ay, bx, by, cx, cy) {
     return Math.min(ax, bx) <= cx && cx <= Math.max(ax, bx) && Math.min(ay, by) <= cy && cy <= Math.max(ay, by);
   }
-
   function oppositeSigns(a, b) {
     return a !== 0 && b !== 0 && (a < 0) !== (b < 0);
   }
-
   function segmentsTouch(a, b, c, d) {
     const o1 = orientation(a.x, a.y, b.x, b.y, c.x, c.y);
     const o2 = orientation(a.x, a.y, b.x, b.y, d.x, d.y);
@@ -1756,7 +1615,6 @@
       (o3 === 0 && onSegment(c.x, c.y, d.x, d.y, a.x, a.y)) ||
       (o4 === 0 && onSegment(c.x, c.y, d.x, d.y, b.x, b.y));
   }
-
   function polygonProblem(points) {
     const count = points.length;
     const seen = new Set();
@@ -1781,12 +1639,10 @@
     }
     return null;
   }
-
   function requireValidPolygon(points, field) {
     const problem = polygonProblem(points);
     if (problem) fail(field, 'The polygon ' + problem);
   }
-
   function requireShapeDimensions(shape, field, maxDimension) {
     if (shape.type === 'rect') {
       if (shape.w <= 0 || shape.h <= 0) fail(joinPath(field, 'w'), 'Width and height must be positive whole millimeters');
@@ -1798,7 +1654,6 @@
       requireValidPolygon(shape.points, field);
     }
   }
-
   function speciesLibrary(project) {
     const library = Object.assign(Object.create(null), SPECIES_BY_ID);
     for (let i = 0; i < project.customSpecies.length; i += 1) {
@@ -1806,7 +1661,6 @@
     }
     return library;
   }
-
   function countPolygonVertices(project) {
     let total = project.site.boundary.type === 'polygon' ? project.site.boundary.points.length : 0;
     for (let i = 0; i < project.surfaces.length; i += 1) {
@@ -1817,7 +1671,6 @@
     }
     return total;
   }
-
   function paintSurfaceCover(project, grid, cover, phaseLimit) {
     for (let i = 0; i < project.surfaces.length; i += 1) {
       const surface = project.surfaces[i];
@@ -1828,14 +1681,12 @@
     }
     return cover;
   }
-
   function freshGroundCover(project, grid) {
     const cover = new Uint8Array(grid.nx * grid.ny).fill(OUTSIDE_CELL);
     const ground = COVER_INDEX[project.site.defaultGround];
     for (let i = 0; i < grid.mask.length; i += 1) if (grid.mask[i]) cover[i] = ground;
     return cover;
   }
-
   function requireRasterPresence(cells, field, label, shape, bounds) {
     if (cells.length > 0) return;
     const shapeBoundsValue = shapeBounds(shape);
@@ -1844,7 +1695,6 @@
     if (outside) fail(field, label + ' lies entirely outside the site boundary');
     fail(field, label + ' is too small to be represented on the 0.25 m analysis grid');
   }
-
   function validateCrossField(project) {
     const seenIds = new Set();
     const idOwners = [project.surfaces, project.plantings];
@@ -1858,7 +1708,6 @@
         seenIds.add(id);
       }
     }
-
     const library = Object.create(SPECIES_BY_ID);
     for (let i = 0; i < project.customSpecies.length; i += 1) {
       const species = project.customSpecies[i];
@@ -1902,7 +1751,6 @@
         fail(joinPath(path, 'speciesMix'), 'A tree holds exactly one species');
       }
     }
-
     if (project.site.boundary === null) fail('site.boundary', 'Draw a site boundary before the plan can be analyzed');
     const boundary = project.site.boundary;
     requireShapeDimensions(boundary, 'site.boundary', MAX_BOUNDARY_MM);
@@ -1915,14 +1763,12 @@
     const grid = buildGrid(boundary);
     if (grid.nx * grid.ny > MAX_LATTICE_CELLS) fail('site.boundary', 'The site exceeds the 1,000,000 cell analysis cap');
     if (grid.boundaryCellIndices.length === 0) fail('site.boundary', 'The boundary is too narrow to contain an analysis cell');
-
     for (let i = 0; i < project.surfaces.length; i += 1) {
       const surface = project.surfaces[i];
       const field = 'surfaces[' + i + '].shape';
       requireShapeDimensions(surface.shape, field, MAX_FEATURE_MM);
       requireRasterPresence(collectShapeCells(surface.shape, grid), field, 'This surface', surface.shape, bounds);
     }
-
     const prePlantingCover = paintSurfaceCover(project, grid, freshGroundCover(project, grid), 'proposed');
     for (let i = 0; i < project.plantings.length; i += 1) {
       const planting = project.plantings[i];
@@ -1969,7 +1815,6 @@
         fail(joinPath(path, 'groundAction'), 'The trunk stands on pavement or a roof, so this tree must depave');
       }
     }
-
     const baselineVegetation = new Uint8Array(grid.nx * grid.ny);
     for (let i = 0; i < project.plantings.length; i += 1) {
       const planting = project.plantings[i];
@@ -1988,7 +1833,6 @@
         if (baselineVegetation[cells[c]]) fail('surfaces[' + i + '].shape', 'This proposed surface would remove existing vegetation, which version 1 cannot represent');
       }
     }
-
     const image = project.referenceImage;
     rangeCheck(image, 'opacity', 'referenceImage', 0, 1, true, true);
     rangeCheck(image, 'offsetXM', 'referenceImage', -1000, 1000, true, true);
@@ -2034,13 +1878,11 @@
       if (image.metersPerPixel !== expected) fail('referenceImage.metersPerPixel', 'metersPerPixel must equal knownDistanceM divided by the scale line length in pixels');
     }
   }
-
   function trunkCellFor(planting, grid) {
     const column = Math.min(grid.nx - 1, Math.floor(planting.shape.cx / CELL_MM));
     const row = Math.min(grid.ny - 1, Math.floor(planting.shape.cy / CELL_MM));
     return row * grid.nx + column;
   }
-
   function validateProject(project) {
     validateStructure(project);
     if (project.site.boundary === null) fail('site.boundary', 'Draw a site boundary before the plan can be analyzed');
@@ -2049,7 +1891,6 @@
     validateCrossField(canonical);
     return canonical;
   }
-
   function parseProject(jsonText) {
     if (typeof jsonText !== 'string') fail('', 'Project text must be a string');
     if (new TextEncoder().encode(jsonText).length > MAX_IMPORT_BYTES) fail('', 'The project file is larger than 2 MiB');
@@ -2061,11 +1902,9 @@
     }
     return validateProject(parsed);
   }
-
   function serializeProject(project) {
     return stableStringify(validateProject(project)) + '\n';
   }
-
   function conversionFor(planting) {
     if (planting.phase === 'baseline' || planting.groundAction === 'none') return null;
     if (planting.kind === 'tree') {
@@ -2073,18 +1912,15 @@
     }
     return { coverKey: planting.kind === 'shrub-mass' ? 'brush-good' : 'meadow', shape: planting.shape };
   }
-
   function treeMaturityYears(planting, library) {
     const species = library[planting.speciesMix[0].speciesId];
     return resolveSpeciesDefaults(species).maturityYears;
   }
-
   function vegetationShapeFor(planting, year, library) {
     if (planting.kind !== 'tree' || year === null || planting.phase === 'baseline') return planting.shape;
     const scaled = roundHalfAwayFromZero(planting.shape.r * growthFraction(year, treeMaturityYears(planting, library)));
     return { type: 'circle', cx: planting.shape.cx, cy: planting.shape.cy, r: Math.max(0, scaled) };
   }
-
   function plantingModel(project, planting, library) {
     const overrides = project.settings.modelOverrides;
     const leafOn = effectiveSpeciesProperties(planting.speciesMix, library, 'leaf-on', overrides);
@@ -2139,7 +1975,6 @@
     }
     return model;
   }
-
   function buildScenario(project, grid, phase, year, mature, light) {
     const n = grid.nx * grid.ny;
     const season = project.climate.season;
@@ -2159,7 +1994,6 @@
     const baselineSurfaceCover = phase === 'proposed' ? cover.slice() : null;
     if (phase === 'proposed') paintSurfaces('proposed');
     const surfaceCover = cover.slice();
-
     const library = speciesLibrary(project);
     const entries = [];
     for (let i = 0; i < project.plantings.length; i += 1) {
@@ -2184,7 +2018,6 @@
     }
     const sortedIds = entries.map((entry) => entry.id).sort(bytesCompare);
     const rankById = new Map(sortedIds.map((id, rank) => [id, rank]));
-
     const canopyCount = new Uint16Array(n);
     const lowVegetationCount = new Uint16Array(n);
     const shadeProduct = light ? null : new Float64Array(n).fill(1);
@@ -2193,7 +2026,6 @@
     const dominant = light ? null : new Int32Array(n).fill(-1);
     const bestKc = light ? null : new Float64Array(n).fill(-1);
     const bestRank = light ? null : new Int32Array(n).fill(-1);
-
     for (let k = 0; k < entries.length; k += 1) {
       const entry = entries[k];
       entry.rank = rankById.get(entry.id);
@@ -2224,7 +2056,6 @@
         for (let c = 0; c < conversionCells.length; c += 1) cover[conversionCells[c]] = coverIndex;
       }
     }
-
     const coverCounts = {};
     const canopyUnion = [];
     let lowVegetationUnion = 0;
@@ -2276,11 +2107,9 @@
       canopyOverlapCellCount: canopyOverlap,
     };
   }
-
   function assertYear(year) {
     if (!Number.isInteger(year) || year < 0) throw new TypeError('year must be a nonnegative integer');
   }
-
   function rasterizeProject(project, year) {
     assertYear(year);
     const grid = buildGrid(project.site.boundary);
@@ -2299,7 +2128,6 @@
       },
     };
   }
-
   function groundEtCoefficient(coverKey, season, overrides) {
     const map = overrides ? overrides.groundEtCoefficientByCoverKey : undefined;
     const key = ET_KEY_FOR_COVER[coverKey];
@@ -2307,7 +2135,6 @@
     if (key === 'bare-compacted' || key === IMPLICIT_NAME) return base;
     return base * seasonalFactorForHabit('herbaceous', season, overrides);
   }
-
   function scenarioGeometry(project, scenario) {
     const rasterSiteAreaM2 = scenario.boundaryCellCount * CELL_AREA_M2;
     let imperviousCells = 0;
@@ -2323,7 +2150,6 @@
       imperviousPct: 100 * imperviousAreaM2 / rasterSiteAreaM2,
     };
   }
-
   function lowVegetationOnlyCells(scenario) {
     let count = 0;
     const cover = scenario.cover;
@@ -2333,7 +2159,6 @@
     }
     return count;
   }
-
   function canopyMetrics(scenario) {
     const canopyAreaM2 = scenario.canopyUnionCellCount * CELL_AREA_M2;
     const lowVegetationAreaM2 = scenario.lowVegetationUnionCellCount * CELL_AREA_M2;
@@ -2356,7 +2181,6 @@
       canopyOverlapRatio: scenario.canopyUnionCellCount === 0 ? null : scenario.canopyOverlapCellCount / scenario.canopyUnionCellCount,
     };
   }
-
   function evapotranspirationMetrics(project, scenario) {
     const reference = computeReferenceEvapotranspiration(project.climate);
     const et0DemandMmDay = Math.max(0, reference.et0MmDay);
@@ -2388,12 +2212,10 @@
       plantingLitersDay,
     };
   }
-
   function bandFor(meanC) {
     if (meanC === null) return { low: null, high: null };
     return { low: Math.max(0, Math.min(25, meanC * 0.65)), high: Math.max(0, Math.min(25, meanC * 1.35)) };
   }
-
   function microclimateMetrics(project, scenario) {
     const solarFactor = solarFactorForRadiation(project.climate.netRadiationMJm2day);
     const overrides = project.settings.modelOverrides;
@@ -2455,7 +2277,6 @@
       effectiveVegetationAreaM2: air.effectiveVegetationAreaM2,
     };
   }
-
   function compositeCoefficient(coverCounts, valueForCover) {
     const keys = Object.keys(coverCounts).sort(bytesCompare);
     let numerator = 0;
@@ -2467,7 +2288,6 @@
     }
     return numerator / totalArea;
   }
-
   function stormwaterMetrics(project, scenario) {
     const overrides = project.settings.modelOverrides;
     const storm = project.storm;
@@ -2504,7 +2324,6 @@
       rationalPeakFlowM3s: rationalPeakFlowM3s(compositeC, storm.intensityMmPerHour, rasterSiteAreaM2 / 10000),
     };
   }
-
   function biodiversityMetrics(project, scenario) {
     const library = speciesLibrary(project);
     const speciesAreas = [];
@@ -2536,7 +2355,6 @@
     });
     return Object.assign({}, components, { speciesAreas, speciesRows });
   }
-
   function scenarioSections(project, scenario) {
     return {
       geometry: scenarioGeometry(project, scenario),
@@ -2548,61 +2366,51 @@
       cells: scenario,
     };
   }
-
   function computeGeometry(project, rasterBundle) {
     return {
       baseline: scenarioGeometry(project, rasterBundle.baseline),
       proposed: scenarioGeometry(project, rasterBundle.proposed),
     };
   }
-
   function computeCanopy(project, rasterBundle) {
     return { baseline: canopyMetrics(rasterBundle.baseline), proposed: canopyMetrics(rasterBundle.proposed) };
   }
-
   function computeEvapotranspiration(project, rasterBundle) {
     return {
       baseline: evapotranspirationMetrics(project, rasterBundle.baseline),
       proposed: evapotranspirationMetrics(project, rasterBundle.proposed),
     };
   }
-
   function computeMicroclimate(project, rasterBundle) {
     return {
       baseline: microclimateMetrics(project, rasterBundle.baseline),
       proposed: microclimateMetrics(project, rasterBundle.proposed),
     };
   }
-
   function computeStormwater(project, rasterBundle) {
     return {
       baseline: stormwaterMetrics(project, rasterBundle.baseline),
       proposed: stormwaterMetrics(project, rasterBundle.proposed),
     };
   }
-
   function computeBiodiversity(project, rasterBundle) {
     return {
       baseline: biodiversityMetrics(project, rasterBundle.baseline),
       proposed: biodiversityMetrics(project, rasterBundle.proposed),
     };
   }
-
   function signedDifference(baselineValue, proposedValue) {
     if (baselineValue === null || proposedValue === null) return null;
     return proposedValue - baselineValue;
   }
-
   function reduction(baselineValue, proposedValue) {
     if (baselineValue === null || proposedValue === null) return null;
     return baselineValue - proposedValue;
   }
-
   function reductionPct(baselineValue, proposedValue) {
     if (baselineValue === null || proposedValue === null || baselineValue === 0) return null;
     return 100 * (baselineValue - proposedValue) / baselineValue;
   }
-
   function computeDelta(baseline, proposed) {
     return {
       canopyAreaBenefitM2: signedDifference(baseline.canopy.canopyAreaM2, proposed.canopy.canopyAreaM2),
@@ -2625,7 +2433,6 @@
       biodiversityScoreBenefit: signedDifference(baseline.biodiversity.score, proposed.biodiversity.score),
     };
   }
-
   function allocateDominant(cellsList, kcList, rankList, cellCount) {
     const bestKc = new Float64Array(cellCount).fill(-1);
     const bestRank = new Int32Array(cellCount).fill(-1);
@@ -2647,7 +2454,6 @@
       return count;
     });
   }
-
   function computeBudget(project) {
     const settings = project.settings;
     const library = speciesLibrary(project);
@@ -2770,20 +2576,16 @@
       },
     };
   }
-
   function warning(code, objectId, message, details) {
     return { code, objectId: objectId || '', message, details: details || {} };
   }
-
   function cellBounds(shape) {
     const rows = shapeLatticeRows(shape);
     return { i0: rows.i0, i1: rows.i1, j0: rows.j0, j1: rows.j1 };
   }
-
   function boundsOverlap(a, b) {
     return a.i0 <= b.i1 && b.i0 <= a.i1 && a.j0 <= b.j1 && b.j0 <= a.j1;
   }
-
   function sharesAnyCell(a, b) {
     let i = 0;
     let j = 0;
@@ -2794,7 +2596,6 @@
     }
     return false;
   }
-
   function computeWarnings(project, raster) {
     const warnings = [];
     const proposed = raster.proposed;
@@ -2804,7 +2605,6 @@
     if (relativeDifference > 0.10) {
       warnings.push(warning('raster-area-mismatch', '', 'The sampled site area differs from the drawn area by more than 10 percent, so curved or diagonal edges are approximated on the 0.25 m grid.'));
     }
-
     for (let k = 0; k < proposed.surfaceEntries.length; k += 1) {
       const entry = proposed.surfaceEntries[k];
       if (countShapeCells(entry.surface.shape) !== entry.cells.length) {
@@ -2821,7 +2621,6 @@
         warnings.push(warning('shape-clipped', planting.id, 'Part of this ' + (planting.kind === 'tree' ? 'crown' : 'footprint') + ' lies outside the site boundary and is clipped.'));
       }
     }
-
     const canopyEntries = mature.entries.filter((entry) => entry.isCanopy);
     const boundsList = canopyEntries.map((entry) => cellBounds(entry.vegetationShape));
     const union = mature.canopyUnionCellCount;
@@ -2838,7 +2637,6 @@
     if (union > 0 && mature.canopyOverlapCellCount / union > 0.20) {
       warnings.push(warning('excessive-canopy-overlap', '', 'More than 20 percent of the mature canopy union is covered by two or more crowns.'));
     }
-
     const trees = project.plantings.filter((planting) => planting.kind === 'tree');
     for (let a = 0; a < trees.length; a += 1) {
       for (let b = a + 1; b < trees.length; b += 1) {
@@ -2851,7 +2649,6 @@
         }
       }
     }
-
     for (let k = 0; k < proposed.entries.length; k += 1) {
       const entry = proposed.entries[k];
       if (!entry.conversionCells) continue;
@@ -2870,7 +2667,6 @@
         }
       }
     }
-
     const proposedSurfaces = proposed.surfaceEntries.filter((entry) => entry.surface.phase === 'proposed');
     if (proposed.baselineSurfaceCover) {
       const baselineCover = proposed.baselineSurfaceCover;
@@ -2888,7 +2684,6 @@
       const attributed = new Set(lastSurfaceByCell.values());
       attributed.forEach((s) => warnings.push(warning('building-footprint-change', proposedSurfaces[s].surface.id, 'This surface adds or removes roof cells, which is a building footprint change rather than ordinary landscaping.')));
     }
-
     const proposedBounds = proposedSurfaces.map((entry) => cellBounds(entry.surface.shape));
     for (let k = 0; k < proposed.entries.length; k += 1) {
       const entry = proposed.entries[k];
@@ -2900,7 +2695,6 @@
         }
       }
     }
-
     const storm = project.storm;
     const scale = Math.max(1, storm.rainfallMm, storm.intensityMmPerHour * storm.durationHours);
     if (Math.abs(storm.rainfallMm - storm.intensityMmPerHour * storm.durationHours) / scale > 0.05) {
@@ -2919,7 +2713,6 @@
       paths.sort(bytesCompare);
       warnings.push(warning('model-override-active', '', 'Custom model coefficients are active, so results differ from the documented defaults.', { paths }));
     }
-
     const library = speciesLibrary(project);
     for (let k = 0; k < project.plantings.length; k += 1) {
       const planting = project.plantings[k];
@@ -2930,7 +2723,6 @@
       }
       if (zones.size > 1) warnings.push(warning('hydrozone-mismatch', planting.id, 'Species in this mix have different water needs, so the mix is watered through one weighted proxy rather than separate zones.'));
     }
-
     const seen = new Set();
     return warnings
       .filter((item) => {
@@ -2941,7 +2733,6 @@
       })
       .sort((a, b) => bytesCompare(a.code, b.code) || bytesCompare(a.objectId, b.objectId) || bytesCompare(a.details.otherId || '', b.details.otherId || ''));
   }
-
   const METHOD_LABELS = deepFreeze({
     referenceEvapotranspiration: 'Published equation',
     cropCoefficient: 'Published equation',
@@ -2958,12 +2749,10 @@
     biodiversity: 'Planning assumption',
     budget: 'Planning assumption',
   });
-
   function plantingFootprintAreaM2(planting, grid) {
     if (planting.kind === 'tree') return 1;
     return collectShapeCells(planting.shape, grid).length * CELL_AREA_M2;
   }
-
   function buildPlantingDetails(project) {
     const library = speciesLibrary(project);
     const grid = buildGrid(project.site.boundary);
@@ -2990,7 +2779,6 @@
     }
     return details;
   }
-
   function computeAll(input) {
     const project = validateProject(input);
     const year = project.settings.analysisYear;
@@ -3019,7 +2807,6 @@
       },
     };
   }
-
   const CSV_NOT_APPLICABLE = 'not applicable';
   const CSV_NO_TARGET = 'no target hardscape area';
   const PLANNING = 'Planning assumption';
@@ -3030,28 +2817,23 @@
     'asphalt_surface_cooling_mean_c', 'concrete_pavers_surface_cooling_mean_c', 'roof_surface_cooling_mean_c',
     'surface_cooling_benefit_c',
   ];
-
   function csvField(value) {
     const text = String(value);
     if (/[",\n\r]/.test(text)) return '"' + text.replace(/"/g, '""') + '"';
     return text;
   }
-
   function csvText(value) {
     const text = String(value);
     return csvField(/^[=+\-@\t\r]/.test(text) ? "'" + text : text);
   }
-
   function csvDocument(header, rows, textColumns) {
     const lines = [header.join(',')];
     for (let i = 0; i < rows.length; i += 1) lines.push(rows[i].map((value, column) => (textColumns[column] ? csvText(value) : csvField(value))).join(','));
     return lines.join('\n') + '\n';
   }
-
   function nullNote(key) {
     return NO_TARGET_KEYS.includes(key) ? CSV_NO_TARGET : CSV_NOT_APPLICABLE;
   }
-
   function buildMetricsCsv(result) {
     const rows = [];
     const add = (section, key, phase, value, unit, method) => {
@@ -3142,7 +2924,6 @@
     rows.sort((a, b) => bytesCompare(a[0], b[0]) || bytesCompare(a[1], b[1]) || bytesCompare(a[2], b[2]));
     return csvDocument(['section', 'key', 'phase', 'value', 'unit', 'method', 'note'], rows, [true, true, true, false, true, true, true]);
   }
-
   function buildPlantingsCsv(project, result) {
     const details = result && result.plantingDetails ? result.plantingDetails : buildPlantingDetails(project);
     const library = speciesLibrary(project);
@@ -3168,7 +2949,6 @@
     }
     return lines.join('\n') + '\n';
   }
-
   const INCREMENTS = deepFreeze({
     area: 0.1,
     temperature: 0.1,
@@ -3182,16 +2962,13 @@
     score: 0.1,
     count: 1,
   });
-
   function escapeMarkdown(text) {
     return String(text).replace(/[\u0021-\u002F\u003A-\u0040\u005B-\u0060\u007B-\u007E]/g, (character) => '\\' + character);
   }
-
   function reportRow(label, baselineValue, proposedValue, changeValue, increment, unit, method) {
     return '| ' + label + ' | ' + formatNumber(baselineValue, increment) + ' | ' + formatNumber(proposedValue, increment) +
       ' | ' + formatNumber(changeValue, increment) + ' | ' + unit + ' | ' + method + ' |';
   }
-
   const REPORT_REFERENCES = Object.freeze([
     'Nowak, D. J. 2024. Understanding i-Tree, 2023 summary of programs and methods. USDA Forest Service GTR NRS-200. https://www.fs.usda.gov/nrs/pubs/gtr/gtr_nrs200-2023.pdf',
     'Hirabayashi, S. 2013. i-Tree Eco precipitation interception model descriptions, version 1.3. https://www.itreetools.org/documents/61/iTree_Eco_Precipitation_Interception_Model_Descriptions.pdf',
@@ -3205,7 +2982,6 @@
     'Glenny, Runyon, and Burkle. 2022. Assessing pollinator friendliness of plants. USDA Forest Service RMRS-GTR-429. https://www.fs.usda.gov/rm/pubs_series/rmrs/gtr/rmrs_gtr429.pdf',
     'IUPAC Gold Book. Shannon-Wiener diversity index. https://goldbook.iupac.org/terms/view/15031',
   ]);
-
   const REPORT_METHODS = Object.freeze([
     ['Reference evapotranspiration', PUBLISHED, 'Daily FAO-56 Penman-Monteith reference evapotranspiration from daily maximum and minimum temperature, humidity, wind at 2 m, net radiation, and elevation. Soil heat flux is zero for a daily step.'],
     ['Plant evapotranspiration', PUBLISHED, 'Reference evapotranspiration times a crop coefficient. Urban ornamental coefficients are planning defaults, not FAO crop table values.'],
@@ -3220,7 +2996,6 @@
     ['Water and maintenance budget', PLANNING, 'A design-day climate held constant across the growing season, effective rainfall as a lumped fraction, establishment multipliers, and expected loss fractions. All cost units are generic and editable.'],
     ['Geometry', PLANNING, 'Shapes are stored in whole millimeters and sampled on a 0.25 m grid of cell centers. Areas are cell counts times 0.0625 m², so features smaller than one cell cannot be represented and curved or diagonal edges are approximated.'],
   ]);
-
   const REPORT_LIMITS = Object.freeze([
     'Areas are sampled on a 0.25 m grid, so narrow shapes that miss every cell center cannot be represented.',
     'Existing trees keep their drawn crown in every analysis year, and existing vegetation can never be removed in version 1.',
@@ -3232,7 +3007,6 @@
     'Replacement planting does not change the survival schedule, and the budget tracks the original cohort only.',
     'Wall shading, roof pitch, building height, indoor energy use, drainage networks, and time of concentration are not modeled.',
   ]);
-
   function buildMarkdownReport(project, result) {
     const canonical = validateProject(project);
     const computed = result || computeAll(canonical);
@@ -3338,7 +3112,6 @@
     for (let i = 0; i < REPORT_REFERENCES.length; i += 1) lines.push((i + 1) + '. ' + REPORT_REFERENCES[i]);
     return lines.join('\n') + '\n';
   }
-
   const api = deepFreeze(Object.assign(Object.create(null), {
     VERSION,
     CELL_MM,
@@ -3422,7 +3195,6 @@
     countShapeCells,
     inputError,
   }));
-
   if (typeof module === 'object' && module !== null && typeof module.exports === 'object') {
     module.exports = api;
   } else {

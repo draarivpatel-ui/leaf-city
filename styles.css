@@ -85,6 +85,7 @@ select[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
 .app-title { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; }
 .header-menu-btn { display: none; margin-left: auto; }
 .header-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.header-mute-btn { order: 1; }
 .workspace { display: grid; grid-template-columns: var(--rail-width) minmax(0, 1fr) var(--evidence-width); grid-template-rows: minmax(560px, calc(100vh - var(--header-height))); }
 .workspace > * { min-width: 0; }
 .sheet-bar { display: none; }
@@ -130,6 +131,7 @@ select[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
 .inspector-row select { flex: 1; min-width: 120px; }
 #inspectorActions { flex: none; flex-wrap: nowrap; margin: 0; }
 .map-inspector .hint { min-height: 18px; margin: 4px 0 0; }
+.app-footer { grid-column: 1 / -1; margin-top: 4px; padding-top: 8px; font: 12px var(--font-mono); color: var(--muted); border-top: 1px solid var(--border-soft); }
 .map-inspector .coordinate-editor { padding: 0; }
 .map-inspector .field { margin-bottom: 4px; }
 .coordinate-editor { padding: 8px 0; }
@@ -267,6 +269,7 @@ dialog h2 { font-size: 20px; margin-bottom: 8px; }
   #judgeDemoBtn { margin-left: 0; }
   .app-header { justify-content: space-between; }
   .header-menu-btn { margin-left: 0; }
+  .header-mute-btn { margin-left: auto; }
   .workspace { display: block; }
   .left-rail { position: fixed; top: auto; right: 0; bottom: 0; left: 0; z-index: 25; max-height: 70vh; border: 1px solid var(--border); border-radius: var(--radius-panel) var(--radius-panel) 0 0; box-shadow: 0 -6px 20px var(--shadow); padding-bottom: env(safe-area-inset-bottom, 0); }
   .left-rail[data-collapsed="true"] .rail-body { display: none; }

@@ -12,8 +12,18 @@ It has no framework, no build step, no package, no font download, and no network
 
 - Double click `index.html`, or serve the folder with any static server, for example `python3 -m http.server`.
 - Offline reload, autosave, and the reference image loader need `http://localhost` or `https`. Opening the file directly still runs every calculation and export.
-- On the first visit, Leaf City v11.1 opens the fictional schoolyard with all 17 proposed plantings in place. The summary above the map compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
+- On the first visit, Leaf City v12 opens the fictional schoolyard with all 17 proposed plantings in place. The summary compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
 - **Show me** starts the six-step guide at the original site. Choose **Next**, then **Apply plan** to reach Compare. The comparison updates with your edits, and the sample switch disappears to protect your work. The guide asks before replacing edits, and the next visit restores your saved project.
+
+## Try a corridor
+
+Choose **+ Tree** and tap the map near a tree. Repeat beside your new tree. To use the keyboard, focus **+ Tree**, press Enter, adjust the coordinates and press Enter again.
+
+Gold arcs show which tree crowns, shrubs and beds your planting connects to at the selected year. Leaf City traces up to eight horizontal or vertical steps on the 0.25 m grid, staying inside the site. Overlapping plantings count as one link per neighbor. The link count is a play cue and leaves the science, saved plan format and exports unchanged.
+
+With **Heat benefit** on, a blue arc points to the pavement or roof cell with the largest increase in modeled surface cooling. The badge shows the change in mean cooling across hard surfaces as a temperature drop, or the area of new canopy or ground cover when there is no measurable drop. It never predicts air temperature.
+
+More vegetation brings more butterflies and drifting pollen. Reduced motion keeps the links and badge still and stops the breeze, pollinators and spring effect. Connecting each new planting to the last raises the pitch of the short Web Audio cue along a pentatonic scale. A disconnected planting or another edit starts over. **Sound** silences all cues.
 
 ## What you can do
 
@@ -62,20 +72,20 @@ The Methods section in the app states each source and what the model leaves out.
 | `styles.css` | Themes, layouts, motion, and print rules |
 | `src/canopy_engine.js` | Deterministic engine and exports |
 | `src/app.js` | Map, tools, panels, guide, storage, and theme |
-| `sw.js` | Service worker that caches the shell for offline use (cache `leaf-city-shell-v12`) |
+| `sw.js` | Service worker that caches the shell for offline use (cache `leaf-city-shell-v13`) |
 | `LICENSE` | MIT License |
 | `tests/leaf_city.test.mjs` | Unit and engine tests |
 | `tests/browser_smoke.mjs` | Headless browser verification |
 
 ## Verify the build
 
-Run the unit and engine tests with Node (`137/137` passing). They need no packages. Total size across the six core source files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) is `499,946` bytes (`54` bytes below the 500,000-byte budget). This total covers only the six core shipped app files; the browser verification script (`tests/browser_smoke.mjs`, 86,355 bytes), documentation (`README.md`, `DEVPOST.md`), `LICENSE`, and `.gitignore` are excluded as dev-only or non-shipped files.
+Run the 140 unit and engine tests with Node. They need no packages. The size test counts the five files in the offline shell plus the unit suite, for a total of 494,549 bytes and 5,451 bytes of headroom under the strict 500,000 byte limit. The itch.io ZIP contains only the five runtime files.
 
 ```sh
 node --test tests/leaf_city.test.mjs
 ```
 
-Run the browser verification (`149/149` passing). It needs Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if Chrome is not in the standard location. It starts its own local server on a free port, drives headless Chrome over the DevTools protocol with real pointer and keyboard input, completes the guide with the keyboard alone, checks that the console stays clean, and deletes its temporary files. It checks the first view on desktop and phone, both directions of the sample switch, every analysis year, typed coordinates and site sizes, every override key, the card labels, hover and focus contrast in both themes, imperial canopy gains before and after a tree edit, mobile guide focus, and placement by keyboard alone against the engine, and it prints on US Letter. It also keeps the four key numbers on screen after `Apply plan` at 1440 by 800 and by 900, checks that the finished sample shows zero plan notes and that intentional overlaps pluralize their labels, checks that the map fills its pane at 1280 by 800 without page scroll, verifies the method tiers and honest limits in the collapsible fold below the impact cards, and places a refusal message below the map tools, where it can be dismissed.
+Run the 165 browser checks with Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if needed. The script uses a temporary profile and a local server. It clicks the map at 640x360, 390x844 and 1280x800 and also places a tree inside a 640x360 iframe. It checks movement, corridor links, sound frequencies, mute, reduced motion, overflow and console errors. It also verifies the guide, keyboard input, themes, units, model settings, project edits, exports, print and offline reload.
 
 ```sh
 node tests/browser_smoke.mjs
@@ -102,8 +112,6 @@ The engine exports everything the specification requires. It also exports helper
 - `evapotranspirationLitersPerDay`, `latentEnergyKwhDay`, `zoneWaterDemand`, and `computeCostSchedule`.
 - `computeAll` also returns `plantingDetails` and a per scenario `cells` raster, which the map uses to draw surfaces, heat, stormwater, and highlights.
 
-The tests also check the size budget from the specification. The six core shipped app files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`) total 499,946 bytes uncompressed, staying below the 500,000-byte budget with 54 bytes of headroom. The browser verification script (`tests/browser_smoke.mjs`), documentation, `LICENSE`, and `.gitignore` are excluded because they are dev-only tools or non-shipped metadata, not part of the core application bundle. The test suite enforces a ceiling of 499,999 bytes, just below the 500,000-byte contract limit.
-
 ## AI assistance disclosure
 
-AI coding agents helped plan and build Leaf City. Before the event opened, an AI agent helped write a planning document that fixed the concept, the equations, and the test plan. No application code was written before the event began. During the event, AI agents wrote the application code and the tests. Separate AI review sessions checked the build against the specification, and their findings were fixed. The commit history carries no AI attribution, so this section is where the assistance is disclosed. The same disclosure appears inside the game UI as a one-line footer at the foot of the evidence panel: "AI coding assistance (code, UI, and tests), reviewed and verified by the creator."
+AI coding tools wrote most of the code and tests under Aariv's direction. Before the event, an AI agent helped plan the concept, equations and tests. Application coding began during the event. AI tools also helped with documentation and review.

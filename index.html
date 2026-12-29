@@ -21,6 +21,7 @@
       <button id="exportBtn" class="btn" type="button" aria-haspopup="dialog">Export</button>
       <button id="themeBtn" class="btn" type="button"><span>Theme</span> <span class="btn-state" id="themeState">Auto</span></button>
     </div>
+    <button type="button" id="quickTree" class="btn btn-primary" aria-pressed="false">+ Tree</button>
     <button id="muteBtn" class="btn header-mute-btn" type="button" aria-pressed="false"><span>Sound</span> <span class="btn-state" id="muteState">On</span></button>
   </header>
   <main class="workspace">
@@ -279,7 +280,7 @@
         <details class="methods"><summary>Water and maintenance budget</summary><p><span class="method-label">Planning assumption</span>. A design day climate held constant across the growing season, effective rainfall as a lumped fraction, establishment multipliers, and expected loss fractions.</p><p>Source. US EPA WaterSense guidance that establishment needs irrigation and established regionally appropriate plants often need little water beyond rainfall.</p><p>Not represented. Replacement plants, existing canopy growth, day by day weather, and local prices. Cost units are generic.</p></details>
         <details class="methods"><summary>Geometry and uncertainty</summary><p><span class="method-label">Planning assumption</span>. Shapes are stored in whole millimeters and sampled on a 0.25 m grid of cell centers. Each included cell counts as 0.0625 m².</p><p>Not represented. Features smaller than one cell, narrow shapes that miss every cell center, and exact curved edges. The low and high bands around surface cooling are a display convention, not a confidence interval.</p></details>
       </section>
-      <footer class="app-footer">AI coding assistance (code, UI, and tests), reviewed and verified by the creator.</footer>
+      <footer class="app-footer">AI coding tools wrote most of the code and tests under Aariv's direction.</footer>
     </aside>
   </main>
   <div id="metricsLiveRegion" class="visually-hidden" aria-live="polite"></div>

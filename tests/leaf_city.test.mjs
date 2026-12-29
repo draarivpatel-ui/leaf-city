@@ -1527,7 +1527,7 @@ test('80. Runtime sources offline, no em/en dashes, worker caches only shell', (
   assert.equal(worker.includes('fetch(request'), true);
   assert.equal(/fetch\((?!request\b)/.test(worker), false, 'service worker fetch must reuse the request');
   assert.equal(/https?:\/\//.test(worker), false);
-  assert.match(worker, /'leaf-city-shell-v12'/);
+  assert.match(worker, /'leaf-city-shell-v13'/);
   assert.match(worker, /'leaf-city-shell-'/);
   assert.match(worker, /\.startsWith\(/);
   assert.match(worker, /'\.\/index\.html'/);
@@ -1546,7 +1546,9 @@ test('80. Runtime sources offline, no em/en dashes, worker caches only shell', (
   assert.equal(statSync(new URL('.nojekyll', root)).size, 0);
   const names = readdirSync(root).sort();
   for (const forbidden of ['package.json', 'package-lock.json', 'node_modules']) assert.equal(names.includes(forbidden), false);
-  // Service worker caches exactly these files.
+});
+test('five cached files plus this suite stay strictly below 500 KB', () => {
+  const root = new URL('../', import.meta.url);
   const shellFiles = ['index.html', 'styles.css', 'sw.js', 'src/app.js', 'src/canopy_engine.js'];
   assert.equal(shellFiles.every((name) => existsSync(new URL(name, root))), true, 'every shell file exists');
   const buildFiles = [...shellFiles, 'tests/leaf_city.test.mjs'];
@@ -1707,7 +1709,7 @@ test('imports larger than 2 MiB of UTF-8 text are rejected before parsing', () =
 const pageSource = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 // Pulls one literal table from page source so test runs real browser code.
 function declared(source, name) {
-  const match = source.match(new RegExp('const ' + name + ' = (\\{[\\s\\S]*?\\n  \\}|\\[[\\s\\S]*?\\n  \\]);'));
+  const match = source.match(new RegExp('const ' + name + ' = (\\{[\\s\\S]*?\\n(?:  |\\t)\\}|\\[[\\s\\S]*?\\n(?:  |\\t)\\]);'));
   assert.ok(match, name + ' was not found as one literal in the page source');
   return match[1];
 }
@@ -1939,7 +1941,30 @@ test('mute toggle and in-game AI disclosure are wired in the page source', () =>
   const html = pageSource('index.html');
   const app = pageSource('src/app.js');
   assert.match(html, /id="muteBtn"[^>]*aria-pressed="false"/);
-  assert.match(html, /<footer class="app-footer">AI coding assistance/);
+  assert.match(html, /<footer class="app-footer">AI coding tools wrote most of the code and tests/);
   assert.match(app, /STORAGE_MUTE = 'leaf-city-muted-v1'/);
   assert.match(app, /gain\.gain\.value = muted \? 0 : 1/);
+});
+
+test('corridor arcs follow clipped vegetation, stop at 2 m and never wrap rows', () => {
+  const entries = [0, 8, 9, 11, 13, 0].map((x, id) => ({ id, vegetationCells: [x] }));
+  const cells = { nx: 12, mask: new Uint8Array(24).fill(1), entries };
+  const links = () => E.corridor(cells, 0).links.map(e => e.id);
+  assert.deepEqual(links(), [1, 4, 5]);
+  cells.mask[1] = cells.mask[12] = 0;
+  assert.deepEqual(links(), [5]);
+});
+
+test('only consecutive connected plantings climb the pentatonic scale', () => {
+  const site = siteProject(50, 10);
+  for (let i = 0; i < 7; i++) site.plantings.push(tree('t' + i, 'redbud', circle(3 + i * 4, 5, 2)));
+  const cells = compute(site).proposed.cells;
+  let previous;
+  const notes = site.plantings.map(({ id }) => {
+    previous = E.corridor(cells, id, previous);
+    return previous.pitch;
+  });
+  assert.deepEqual(notes, [330, 370, 415, 494, 554, 660, 660]);
+  assert.equal(E.corridor(cells, 't0', previous).chain, 1);
+  assert.equal(E.corridor(cells, 't5').pitch, 330);
 });

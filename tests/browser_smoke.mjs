@@ -76,6 +76,11 @@ function serve() {
   const server = createServer((request, response) => {
     requested.push(request.url);
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    if (pathname === '/embed') {
+      response.writeHead(200, { 'content-type': MIME['.html'] });
+      response.end('<!doctype html><link rel="icon" href="data:,"><style>body,iframe{margin:0;border:0;display:block}</style><iframe src="/" width="640" height="360"></iframe>');
+      return;
+    }
     const file = resolve(ROOT, '.' + (pathname === '/' ? '/index.html' : pathname));
     if (!file.startsWith(ROOT + sep) || !existsSync(file) || !statSync(file).isFile()) {
       response.writeHead(404, { 'content-type': 'text/plain' });
@@ -202,7 +207,7 @@ async function main() {
     });
     for (const domain of ['Page', 'Runtime', 'Log', 'Network', 'DOM']) await cdp.send(domain + '.enable', {}, sid);
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-      source: 'window.__revokedUrls = 0; const originalRevoke = URL.revokeObjectURL.bind(URL); URL.revokeObjectURL = (url) => { window.__revokedUrls += 1; return originalRevoke(url); }; window.__gains = []; if (window.AudioContext) { const originalCreateGain = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { const node = originalCreateGain.call(this); window.__gains.push(node); return node; }; }',
+      source: 'window.__revokedUrls = 0; const originalRevoke = URL.revokeObjectURL.bind(URL); URL.revokeObjectURL = (url) => { window.__revokedUrls += 1; return originalRevoke(url); }; window.__gains = []; window.__tones = []; if (window.AudioContext) { const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...args) { window.__tones.push(this.frequency.value); return start.apply(this, args); }; const originalCreateGain = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { const node = originalCreateGain.call(this); window.__gains.push(node); return node; }; }',
     }, sid);
     mkdirSync(DOWNLOADS);
     await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: DOWNLOADS, eventsEnabled: true });
@@ -713,7 +718,7 @@ async function main() {
     check('the autosaved plan is restored after a reload', Boolean(await waitFor(() => text('#coordinateHint'), (value) => value && value.includes('Restored'), 'the restore message')));
 
     // Offline reload through the service worker
-    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v12') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
+    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v13') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
     ignoreNetwork = true;
     await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sid);
     await cdp.send('Page.reload', {}, sid);
@@ -1032,7 +1037,7 @@ async function main() {
     }));
     check('the game UI carries the AI disclosure footer', await evaluate(() => {
       const footer = document.querySelector('.app-footer');
-      return Boolean(footer) && footer.textContent.includes('AI coding assistance') && footer.getClientRects().length > 0;
+      return Boolean(footer) && footer.textContent === "AI coding tools wrote most of the code and tests under Aariv's direction." && footer.getClientRects().length > 0;
     }));
     for (const [width, height] of [[640, 360], [960, 540], [390, 844], [1280, 800]]) {
       await setViewport(width, height);
@@ -1059,6 +1064,91 @@ async function main() {
     await loaded();
     const afterReload = await muteState();
     check('the muted choice survives a reload', afterReload.pressed === 'true' && afterReload.label === 'Muted' && afterReload.stored === '1', JSON.stringify(afterReload));
+
+    // Start each viewport on the untouched sample. Click the map without scrolling it into view.
+    const canvasSnapshot = () => evaluate(() => document.querySelector('#mapCanvas').toDataURL());
+    const motion = value => cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value }],
+    }, sid);
+    for (const [width, height] of [[640, 360], [390, 844], [1280, 800]]) {
+      const size = width + 'x' + height;
+      await setViewport(width, height);
+      await motion('no-preference');
+      // Clear the test site's storage after the app's pagehide autosave.
+      await evaluate(() => {
+        window.scrollTo(0, 0);
+        window.addEventListener('pagehide', () => localStorage.clear(), { once: true });
+      });
+      await cdp.send('Page.reload', {}, sid);
+      await loaded();
+      await sleep(300);
+      check('fresh sample at ' + size, await proposedCount() === 17 && await optionCount() === 24);
+      const start = await canvasSnapshot();
+      await sleep(240);
+      check('canopy movement at ' + size, start !== await canvasSnapshot());
+      const place = async east => {
+        await clickSelector('#quickTree');
+        const site = await evaluate(() => {
+          const box = document.querySelector('#mapSvg .shape').getBoundingClientRect();
+          const rail = document.querySelector('#leftRail').getBoundingClientRect();
+          const mute = document.querySelector('#muteBtn').getBoundingClientRect();
+          return { x: box.left, y: box.top, w: box.width, h: box.height, scroll: scrollY,
+            bottom: innerWidth < 760 ? rail.top : innerHeight, mute: mute.height };
+        });
+        await click(site.x + site.w * east / 80, site.y + site.h * 0.45);
+        return site;
+      };
+      const site = await place(38);
+      check('map and 44px Sound above fold at ' + size, site.scroll === 0 && site.y >= 56 &&
+        site.y + site.h <= site.bottom && site.mute >= 44 && await overflow() === 0, JSON.stringify(site));
+      await place(43);
+      await sleep(180);
+      const feedback = await evaluate(() => ({
+        badge: document.querySelector('.gain text')?.textContent,
+        gold: document.querySelectorAll('.corridor path[stroke="#ffe990"]').length,
+        blue: document.querySelectorAll('.corridor path[stroke="#76e5ff"]').length,
+        selected: document.querySelector('#objectSelect').value,
+        notices: document.querySelectorAll('.planted').length,
+        notes: window.__tones, overflow: document.documentElement.scrollWidth - innerWidth,
+        error: document.querySelector('#validationRegion').textContent,
+      }));
+      check('real corridor placement and rising planting notes at ' + size, feedback.gold > 0 && feedback.blue === 1 &&
+        feedback.badge?.includes('link') && feedback.selected.startsWith('planting:') &&
+        feedback.notes.includes(330) && feedback.notes.includes(370) && feedback.notes.includes(740) &&
+        feedback.notices === 1 && feedback.overflow === 0, JSON.stringify(feedback));
+      await shot('corridor-' + size);
+      await motion('reduce');
+      await clickSelector('#muteBtn');
+      await place(48);
+      const still = await canvasSnapshot();
+      await sleep(250);
+      check('muted placement keeps static corridor with reduced motion at ' + size, still === await canvasSnapshot() &&
+        await evaluate(count => window.__tones.length === count && document.querySelector('.corridor path') !== null &&
+          !document.querySelector('.corridor').getAnimations({ subtree: true }).length, feedback.notes.length));
+      await waitFor(() => evaluate(() => !document.querySelector('.corridor')), Boolean, 'corridor to clear');
+    }
+
+    await motion('no-preference');
+    await evaluate(() => window.addEventListener('pagehide', () => localStorage.clear(), { once: true }));
+    await cdp.send('Page.navigate', { url: base + '/embed' }, sid);
+    const embedded = await waitFor(() => evaluate(() => {
+      const doc = document.querySelector('iframe')?.contentDocument;
+      const board = doc?.querySelector('#mapSvg .shape')?.getBoundingClientRect();
+      if (!board?.width) return null;
+      const button = doc.getElementById('quickTree').getBoundingClientRect();
+      return { x: button.x + button.width / 2, y: button.y + button.height / 2,
+        treeX: board.x + board.width * 0.475, treeY: board.y + board.height * 0.45 };
+    }), Boolean, 'embedded board');
+    await click(embedded.x, embedded.y);
+    await click(embedded.treeX, embedded.treeY);
+    const frameResult = await evaluate(() => {
+      const doc = document.querySelector('iframe').contentDocument;
+      return { scroll: doc.defaultView.scrollY, overflow: doc.documentElement.scrollWidth - 640,
+        badge: doc.querySelector('.gain text')?.textContent };
+    });
+    check('640x360 iframe supports a linked tree without scrolling', frameResult.scroll === 0 &&
+      frameResult.overflow === 0 && frameResult.badge?.includes('link'), JSON.stringify(frameResult));
+    await shot('embedded');
 
     check('no console errors, page errors, or failed requests', problems.length === 0, problems.join(' | '));
     exitCode = failures === 0 ? 0 : 1;

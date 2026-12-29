@@ -1401,7 +1401,7 @@ test('79. Demo factory byte-stable, fictional, reproduces anchors', () => {
 	assert.equal(E.stableStringify(first), E.stableStringify(second));
 	const canonical = E.validateProject(first);
 	const baselineOnly = E.validateProject(E.createDemoProject({ includeProposed: false }));
-	assert.equal(canonical.projectName, 'Fictional schoolyard canopy plan');
+	assert.equal(canonical.projectName, 'Fictional community courtyard canopy plan');
 	assert.deepEqual(canonical.site.boundary, { type: 'rect', x: 0, y: 0, w: 80000, h: 50000 });
 	assert.equal(canonical.surfaces.length, 3);
 	assert.equal(canonical.surfaces.every((item) => item.phase === 'baseline'), true);
@@ -1428,7 +1428,7 @@ test('79. Demo factory byte-stable, fictional, reproduces anchors', () => {
 	};
 	collect(canonical);
 	for (const text of strings) {
-		assert.ok(/^[A-Za-z0-9-]+$/.test(text) || text === 'Fictional schoolyard canopy plan', 'unexpected free text in the demo: ' + text);
+		assert.ok(/^[A-Za-z0-9-]+$/.test(text) || text === 'Fictional community courtyard canopy plan', 'unexpected free text in the demo: ' + text);
 	}
 	const result = E.computeAll(canonical);
 	const b = result.baseline;
@@ -1527,7 +1527,7 @@ test('80. Runtime sources offline, no em/en dashes, worker caches only shell', (
 	assert.equal(worker.includes('fetch(request'), true);
 	assert.equal(/fetch\((?!request\b)/.test(worker), false, 'service worker fetch must reuse the request');
 	assert.equal(/https?:\/\//.test(worker), false);
-	assert.match(worker, /'leaf-city-shell-v14'/);
+	assert.match(worker, /'leaf-city-shell-v15'/);
 	assert.match(worker, /'leaf-city-shell-'/);
 	assert.match(worker, /\.startsWith\(/);
 	assert.match(worker, /'\.\/index\.html'/);

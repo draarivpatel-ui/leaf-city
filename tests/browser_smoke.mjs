@@ -416,7 +416,7 @@ async function main() {
     await clickSelector('#themeBtn');
 
     const intact = () => evaluate(() => document.getElementById('sampleToggle').getClientRects().length > 0 &&
-      document.getElementById('sampleTitle').textContent.startsWith('Schoolyard') && document.getElementById('displayUnits').value === 'imperial');
+      document.getElementById('sampleTitle').textContent.startsWith('Community courtyard') && document.getElementById('displayUnits').value === 'imperial');
     await setSelect('#displayUnits', 'imperial');
     const imperialGain = await text('#cardCanopyValue');
     check('the imperial sample headline converts the unrounded canopy gain', imperialGain === '+16,032.8 ft²' && await intact(), imperialGain);
@@ -678,7 +678,7 @@ async function main() {
       await waitFor(() => readdirSync(DOWNLOADS).filter((name) => name.endsWith(suffix)).length, (count) => count >= 1, 'download of ' + suffix);
     }
     // Chrome may fetch its own components into the same folder at startup, so only the four app files are counted.
-    check('all four file exports download', wanted.every(([id, suffix]) => readdirSync(DOWNLOADS).some((name) => name.endsWith(suffix))), readdirSync(DOWNLOADS).filter((name) => /^fictional-schoolyard-canopy-plan-/.test(name)).length + ' app files');
+    check('all four file exports download', wanted.every(([id, suffix]) => readdirSync(DOWNLOADS).some((name) => name.endsWith(suffix))), readdirSync(DOWNLOADS).filter((name) => /^fictional-community-courtyard-canopy-plan-/.test(name)).length + ' app files');
     const metricsFile = readdirSync(DOWNLOADS).find((name) => name.endsWith('-metrics.csv'));
     const metrics = readFileSync(join(DOWNLOADS, metricsFile), 'utf8');
     check('metrics CSV starts with the contract header and carries rows', metrics.startsWith('section,key,phase,value,unit,method,note\n') && metrics.split('\n').length > 100, (metrics.split('\n').length - 1) + ' lines');
@@ -719,7 +719,7 @@ async function main() {
     check('the autosaved plan is restored after a reload', Boolean(await waitFor(() => text('#coordinateHint'), (value) => value && value.includes('Restored'), 'the restore message')));
 
     // Offline reload through the service worker
-    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v14') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
+    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v15') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
     ignoreNetwork = true;
     await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sid);
     await cdp.send('Page.reload', {}, sid);

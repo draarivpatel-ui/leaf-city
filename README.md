@@ -12,12 +12,12 @@ It has no framework, no build step, no package, no font download, and no network
 
 - Double click `index.html`, or serve the folder with any static server, for example `python3 -m http.server`.
 - Offline reload, autosave, and the reference image loader need `http://localhost` or `https`. Opening the file directly still runs every calculation and export.
-- On the first visit, Leaf City v13 opens the fictional schoolyard with all 17 proposed plantings in place. The summary compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
+- On the first visit, Leaf City v13 opens the fictional community courtyard with all 17 proposed plantings in place. The summary compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
 - **Show me** starts the six-step guide at the original site. Choose **Next**, then **Apply plan** to reach Compare. The comparison updates with your edits, and the sample switch disappears to protect your work. The guide asks before replacing edits, and the next visit restores your saved project.
 
 ## See the heat
 
-Press **T** or choose **Thermal** to lay a heat map over the whole site. Sunlit asphalt, roofs and walks glow amber to coral, plants glow teal, and each block carries its own number. Choose **Show existing**, then **Apply plan**, to watch the schoolyard cool.
+Press **T** or choose **Thermal** to lay a heat map over the whole site. Sunlit asphalt, roofs and walks glow amber to coral, plants glow teal, and each block carries its own number. Choose **Show existing**, then **Apply plan**, to watch the community courtyard cool.
 
 Choose **+ Tree** and move over the map. The badge shows the drop in mean surface temperature and the corridor links that tree would bring, the heat map redraws with the tree in place, and the legend shows the site average before and after. The preview runs the same engine as the click, so the placed tree delivers the same numbers. Touch screens show the preview while a finger is down, and keyboard users see it follow the coordinates they type. Press **Z** or choose **Undo** to take back the last change. Ctrl+Z or Cmd+Z and their redo still work.
 

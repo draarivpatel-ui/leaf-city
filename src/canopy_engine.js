@@ -976,7 +976,7 @@
 		}
 		const includeProposed = !(options && options.includeProposed === false);
 		const project = createInitialState();
-		project.projectName = 'Fictional schoolyard canopy plan';
+		project.projectName = 'Fictional community courtyard canopy plan';
 		project.site.boundary = demoRect(0, 0, 80, 50);
 		project.surfaces = [
 			{ id: 'demo-surface-asphalt', phase: 'baseline', surfaceType: 'asphalt', shape: demoRect(4, 6, 40, 20) },

@@ -3314,7 +3314,7 @@
 		{
 			title: 'Baseline',
 			body: [
-				'This sample schoolyard has an existing asphalt lot, concrete walks, a dark roof, turf, and three small trees.',
+				'This sample community courtyard has an existing asphalt lot, concrete walks, a dark roof, turf, and three small trees.',
 				'The heat layer tints pavement and roof, and the highlighted cells show where existing canopy shades the site. The Existing bars show its canopy, heat, stormwater, and biodiversity today.',
 			],
 			enter: () => {
@@ -3401,8 +3401,8 @@
 		$('sampleToggle').hidden = !sample;
 		const applied = sample !== 'existing';
 		$('sampleTitle').textContent = applied
-			? (sample ? 'Schoolyard, existing' : 'Existing') + ' → year ' + result.meta.analysisYear
-			: 'Existing schoolyard';
+			? (sample ? 'Community courtyard, existing' : 'Existing') + ' → year ' + result.meta.analysisYear
+			: 'Existing community courtyard';
 		$('sampleToggle').textContent = applied ? 'Show existing' : 'Apply plan';
 		const stats = $('sampleStats');
 		clear(stats);
@@ -3487,7 +3487,7 @@
 			start();
 			return;
 		}
-		confirmAction('The guided demo loads the sample schoolyard with its baseline only. Replace your current plan? It stays available with Undo until you reload.', start);
+		confirmAction('The guided demo loads the sample community courtyard with its baseline only. Replace your current plan? It stays available with Undo until you reload.', start);
 	}
 	function closeGuide() {
 		guide = false;

@@ -12,8 +12,16 @@ It has no framework, no build step, no package, no font download, and no network
 
 - Double click `index.html`, or serve the folder with any static server, for example `python3 -m http.server`.
 - Offline reload, autosave, and the reference image loader need `http://localhost` or `https`. Opening the file directly still runs every calculation and export.
-- On the first visit, Leaf City v12 opens the fictional schoolyard with all 17 proposed plantings in place. The summary compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
+- On the first visit, Leaf City v13 opens the fictional schoolyard with all 17 proposed plantings in place. The summary compares the existing site with year 5. Choose **Show existing** for the original site and **Apply plan** to bring the proposal back.
 - **Show me** starts the six-step guide at the original site. Choose **Next**, then **Apply plan** to reach Compare. The comparison updates with your edits, and the sample switch disappears to protect your work. The guide asks before replacing edits, and the next visit restores your saved project.
+
+## See the heat
+
+Press **T** or choose **Thermal** to lay a heat map over the whole site. Sunlit asphalt, roofs and walks glow amber to coral, plants glow teal, and each block carries its own number. Choose **Show existing**, then **Apply plan**, to watch the schoolyard cool.
+
+Choose **+ Tree** and move over the map. The badge shows the drop in mean surface temperature and the corridor links that tree would bring, the heat map redraws with the tree in place, and the legend shows the site average before and after. The preview runs the same engine as the click, so the placed tree delivers the same numbers. Touch screens show the preview while a finger is down, and keyboard users see it follow the coordinates they type. Press **Z** or choose **Undo** to take back the last change. Ctrl+Z or Cmd+Z and their redo still work.
+
+The lens estimates air temperature against open ground. Sunlit hard surface within 4 m warms a cell by up to 3.9 °C, the top of the 1 to 7 °F daytime range the [US EPA](https://www.epa.gov/heatislands/what-are-heat-islands) reports for urban heat islands, scaled by absorptance, shade and radiation. The engine's air screening equation, applied to plants in the same 4 m, cools it by up to 5 °C. Using a citywide range and a 4 m reach for single cells is a planning assumption, so read the lens as a relative index. It feeds no card, export or saved project.
 
 ## Try a corridor
 
@@ -21,7 +29,7 @@ Choose **+ Tree** and tap the map near a tree. Repeat beside your new tree. To u
 
 Gold arcs show which tree crowns, shrubs and beds your planting connects to at the selected year. Leaf City traces up to eight horizontal or vertical steps on the 0.25 m grid, staying inside the site. Overlapping plantings count as one link per neighbor. The link count is a play cue and leaves the science, saved plan format and exports unchanged.
 
-With **Heat benefit** on, a blue arc points to the pavement or roof cell with the largest increase in modeled surface cooling. The badge shows the change in mean cooling across hard surfaces as a temperature drop, or the area of new canopy or ground cover when there is no measurable drop. It never predicts air temperature.
+With **Heat benefit** on, a blue arc points to the pavement or roof cell with the largest increase in modeled surface cooling. The badge shows the change in mean cooling across hard surfaces as a temperature drop, or the area of new canopy or ground cover when there is no measurable drop. The badge never describes air temperature.
 
 More vegetation brings more butterflies and drifting pollen. Reduced motion keeps the links and badge still and stops the breeze, pollinators and spring effect. Connecting each new planting to the last raises the pitch of the short Web Audio cue along a pentatonic scale. A disconnected planting or another edit starts over. **Sound** silences all cues.
 
@@ -72,20 +80,20 @@ The Methods section in the app states each source and what the model leaves out.
 | `styles.css` | Themes, layouts, motion, and print rules |
 | `src/canopy_engine.js` | Deterministic engine and exports |
 | `src/app.js` | Map, tools, panels, guide, storage, and theme |
-| `sw.js` | Service worker that caches the shell for offline use (cache `leaf-city-shell-v13`) |
+| `sw.js` | Service worker that caches the shell for offline use (cache `leaf-city-shell-v14`) |
 | `LICENSE` | MIT License |
 | `tests/leaf_city.test.mjs` | Unit and engine tests |
 | `tests/browser_smoke.mjs` | Headless browser verification |
 
 ## Verify the build
 
-Run the 140 unit and engine tests with Node. They need no packages. The size test counts the five files in the offline shell plus the unit suite, for a total of 494,549 bytes and 5,451 bytes of headroom under the strict 500,000 byte limit. The itch.io ZIP contains only the five runtime files.
+Run the 144 unit and engine tests with Node. They need no packages. The size test counts the five files in the offline shell plus the unit suite, for a total of 498,845 bytes and 1,155 bytes of headroom under the strict 500,000 byte limit. The itch.io ZIP contains only the five runtime files.
 
 ```sh
 node --test tests/leaf_city.test.mjs
 ```
 
-Run the 165 browser checks with Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if needed. The script uses a temporary profile and a local server. It clicks the map at 640x360, 390x844 and 1280x800 and also places a tree inside a 640x360 iframe. It checks movement, corridor links, sound frequencies, mute, reduced motion, overflow and console errors. It also verifies the guide, keyboard input, themes, units, model settings, project edits, exports, print and offline reload.
+Run the 192 browser checks with Node 22 or newer and Chrome or Chromium. Set `CHROME_PATH` if needed. The script uses a temporary profile and a local server. It clicks the map at 640x360, 390x844 and 1280x800 and also places a tree inside a 640x360 iframe. It checks the thermal lens, that each preview matches the placed tree, Undo, movement, corridor links, sound frequencies, mute, reduced motion, overflow and console errors. It also verifies the guide, keyboard input, themes, units, model settings, project edits, exports, print and offline reload.
 
 ```sh
 node tests/browser_smoke.mjs
@@ -110,6 +118,7 @@ The engine exports everything the specification requires. It also exports helper
 - Constants `UNITS`, `SPECIES_BY_ID`, `METHOD_LABELS`, `SPECIES_NATIVE_TAGS`, and `HYDROZONES`.
 - `nextId`, `speciesLibrary`, `isNativeForRegion`, `hydrozoneForKc`, `resolveSpeciesDefaults`, `plantingModel`, `formatNumber`, `formatExportNumber`, `idealShapeAreaM2`, `shapeBounds`, `countShapeCells`, and `inputError`.
 - `evapotranspirationLitersPerDay`, `latentEnergyKwhDay`, `zoneWaterDemand`, and `computeCostSchedule`.
+- `thermalLens` returns the heat map values and their site mean. `previewPlanting` returns the proposed results for one more planting.
 - `computeAll` also returns `plantingDetails` and a per scenario `cells` raster, which the map uses to draw surfaces, heat, stormwater, and highlights.
 
 ## AI assistance disclosure

@@ -32,9 +32,7 @@
 	]);
 	const CONVERSION_COVERS = Object.freeze(['open-space-good', 'brush-good', 'meadow']);
 	const RASTER_COVER_KEYS = Object.freeze(SURFACE_TYPES.concat(CONVERSION_COVERS));
-	const ROOF_COVERS = Object.freeze(['roof-dark', 'roof-light', 'roof-generic']);
 	const ASPHALT = 'asphalt';
-	const CONCRETE_PAVER_COVERS = Object.freeze(['concrete', 'pavers']);
 	const SOIL_GROUPS = Object.freeze(['A', 'B', 'C', 'D']);
 	const SITE_REGION_TAGS = Object.freeze([
 		'na-east', 'na-central', 'na-southeast', 'na-south-central', 'custom-native',
@@ -1123,6 +1121,7 @@
 		if (!hasOwn(object, key)) fail(joinPath(path, key), 'Missing required key ' + joinPath(path, key));
 	}
 	function requireNumber(object, key, path) {
+		requireKey(object, key, path);
 		const value = object[key];
 		if (typeof value !== 'number' || !Number.isFinite(value)) {
 			fail(joinPath(path, key), joinPath(path, key) + ' must be a finite number');
@@ -1133,26 +1132,36 @@
 		if (!Number.isInteger(object[key])) fail(joinPath(path, key), joinPath(path, key) + ' must be a whole number');
 	}
 	function requireBoolean(object, key, path) {
+		requireKey(object, key, path);
 		if (typeof object[key] !== 'boolean') fail(joinPath(path, key), joinPath(path, key) + ' must be true or false');
 	}
 	function requireString(object, key, path) {
+		requireKey(object, key, path);
 		if (typeof object[key] !== 'string') fail(joinPath(path, key), joinPath(path, key) + ' must be text');
 	}
 	function requireArray(object, key, path) {
+		requireKey(object, key, path);
 		if (!Array.isArray(object[key])) fail(joinPath(path, key), joinPath(path, key) + ' must be an array');
 	}
 	function requireEnum(object, key, path, allowed) {
+		requireKey(object, key, path);
 		const value = object[key];
 		if (typeof value !== 'string' || !allowed.includes(value)) {
 			fail(joinPath(path, key), joinPath(path, key) + ' must be one of ' + allowed.join(', '));
 		}
 	}
 	function requireNumberOrNull(object, key, path) {
+		requireKey(object, key, path);
 		const value = object[key];
-		if (value === null) return;
-		if (typeof value !== 'number' || !Number.isFinite(value)) {
+		if (value !== null && !Number.isFinite(value)) {
 			fail(joinPath(path, key), joinPath(path, key) + ' must be a finite number or null');
 		}
+	}
+	function requireSection(project, name, label, keys) {
+		requireKey(project, name, '');
+		requirePlainObject(project[name], name, label);
+		rejectUnknownKeys(project[name], name, keys);
+		keys.forEach((key) => requireKey(project[name], key, name));
 	}
 	function requireCoordinate(value, field) {
 		if (typeof value !== 'number' || !Number.isFinite(value) || value < -MAX_COORD_MM || value > MAX_COORD_MM) {
@@ -1175,7 +1184,6 @@
 			requireCoordinate(shape[key], joinPath(path, key));
 		}
 		if (type !== 'polygon') return;
-		requireKey(shape, 'points', path);
 		requireArray(shape, 'points', path);
 		if (shape.points.length < 3 || shape.points.length > MAX_POLYGON_POINTS) {
 			fail(joinPath(path, 'points'), 'A polygon needs 3 to 256 points');
@@ -1195,24 +1203,17 @@
 		requirePlainObject(project, '', 'Project');
 		const knownTop = new Set(TOP_LEVEL_KEYS);
 		const unknownTop = Object.keys(project).filter((key) => !knownTop.has(key)).sort(bytesCompare);
-		requireKey(project, 'version', '');
 		requireInteger(project, 'version', '');
-		requireKey(project, 'projectName', '');
 		requireString(project, 'projectName', '');
 		requireKey(project, 'site', '');
 		requirePlainObject(project.site, 'site', 'Site');
 		rejectUnknownKeys(project.site, 'site', SITE_KEYS);
 		requireKey(project.site, 'boundary', 'site');
 		if (project.site.boundary !== null) validateShapeStructure(project.site.boundary, 'site.boundary', ['rect', 'polygon']);
-		requireKey(project.site, 'defaultGround', 'site');
 		requireEnum(project.site, 'defaultGround', 'site', SURFACE_TYPES);
-		requireKey(project.site, 'soilGroup', 'site');
 		requireEnum(project.site, 'soilGroup', 'site', SOIL_GROUPS);
-		requireKey(project.site, 'regionTag', 'site');
 		requireEnum(project.site, 'regionTag', 'site', SITE_REGION_TAGS);
-		requireKey(project.site, 'displayUnits', 'site');
 		requireEnum(project.site, 'displayUnits', 'site', UNIT_MODES);
-		requireKey(project, 'surfaces', '');
 		requireArray(project, 'surfaces', '');
 		if (project.surfaces.length > MAX_SURFACES) fail('surfaces', 'A project may hold at most 500 surfaces');
 		for (let i = 0; i < project.surfaces.length; i += 1) {
@@ -1220,16 +1221,12 @@
 			const surface = project.surfaces[i];
 			requirePlainObject(surface, path, 'Surface');
 			rejectUnknownKeys(surface, path, SURFACE_KEYS);
-			requireKey(surface, 'id', path);
 			requireString(surface, 'id', path);
-			requireKey(surface, 'phase', path);
 			requireEnum(surface, 'phase', path, PHASES);
-			requireKey(surface, 'surfaceType', path);
 			requireEnum(surface, 'surfaceType', path, SURFACE_TYPES);
 			requireKey(surface, 'shape', path);
 			validateShapeStructure(surface.shape, joinPath(path, 'shape'), ['rect', 'circle', 'polygon']);
 		}
-		requireKey(project, 'plantings', '');
 		requireArray(project, 'plantings', '');
 		if (plantingsTooMany(project)) fail('plantings', 'A project may hold at most 500 plantings');
 		for (let i = 0; i < project.plantings.length; i += 1) {
@@ -1237,33 +1234,24 @@
 			const planting = project.plantings[i];
 			requirePlainObject(planting, path, 'Planting');
 			rejectUnknownKeys(planting, path, PLANTING_KEYS);
-			requireKey(planting, 'id', path);
 			requireString(planting, 'id', path);
-			requireKey(planting, 'phase', path);
 			requireEnum(planting, 'phase', path, PHASES);
-			requireKey(planting, 'kind', path);
 			requireEnum(planting, 'kind', path, PLANTING_KINDS);
 			requireKey(planting, 'shape', path);
 			const shapeTypes = planting.kind === 'tree' ? ['circle'] : ['rect', 'circle', 'polygon'];
 			validateShapeStructure(planting.shape, joinPath(path, 'shape'), shapeTypes);
-			requireKey(planting, 'speciesMix', path);
 			requireArray(planting, 'speciesMix', path);
 			for (let m = 0; m < planting.speciesMix.length; m += 1) {
 				const rowPath = joinPath(path, 'speciesMix') + '[' + m + ']';
 				const row = planting.speciesMix[m];
 				requirePlainObject(row, rowPath, 'Species mix row');
 				rejectUnknownKeys(row, rowPath, MIX_ROW_KEYS);
-				requireKey(row, 'speciesId', rowPath);
 				requireString(row, 'speciesId', rowPath);
-				requireKey(row, 'share', rowPath);
 				requireNumber(row, 'share', rowPath);
 			}
-			requireKey(planting, 'groundAction', path);
 			requireEnum(planting, 'groundAction', path, GROUND_ACTIONS);
-			requireKey(planting, 'pitRadiusMm', path);
 			requireNumberOrNull(planting, 'pitRadiusMm', path);
 		}
-		requireKey(project, 'customSpecies', '');
 		requireArray(project, 'customSpecies', '');
 		if (project.customSpecies.length > MAX_CUSTOM_SPECIES) fail('customSpecies', 'A project may hold at most 100 custom species');
 		for (let i = 0; i < project.customSpecies.length; i += 1) {
@@ -1272,16 +1260,10 @@
 			requirePlainObject(species, path, 'Custom species');
 			rejectUnknownKeys(species, path, SPECIES_KEYS);
 			for (let k = 0; k < SPECIES_KEYS.length; k += 1) requireKey(species, SPECIES_KEYS[k], path);
-			requireString(species, 'id', path);
-			requireString(species, 'commonName', path);
-			requireString(species, 'scientificName', path);
+			['id', 'commonName', 'scientificName'].forEach((key) => requireString(species, key, path));
 			requireEnum(species, 'layer', path, LAYERS);
 			requireEnum(species, 'habit', path, HABITS);
-			requireNumber(species, 'matureCrownDiameterM', path);
-			requireNumber(species, 'crownHeightM', path);
-			requireNumber(species, 'defaultLAI', path);
-			requireNumber(species, 'shadeInterception', path);
-			requireNumber(species, 'kcMid', path);
+			['matureCrownDiameterM', 'crownHeightM', 'defaultLAI', 'shadeInterception', 'kcMid'].forEach((key) => requireNumber(species, key, path));
 			requireArray(species, 'bloomMonths', path);
 			for (let m = 0; m < species.bloomMonths.length; m += 1) {
 				const monthPath = joinPath(path, 'bloomMonths') + '[' + m + ']';
@@ -1296,33 +1278,17 @@
 				if (typeof species.nativeTags[t] !== 'string') fail(tagPath, tagPath + ' must be text');
 			}
 			requireNumber(species, 'installationCostPerUnit', path);
-			requireNumberOrNull(species, 'maturityYears', path);
-			requireNumberOrNull(species, 'maintenanceHoursPerUnitYear', path);
-			requireNumberOrNull(species, 'firstYearLossFraction', path);
-			requireNumberOrNull(species, 'annualLossFraction', path);
+			['maturityYears', 'maintenanceHoursPerUnitYear', 'firstYearLossFraction', 'annualLossFraction'].forEach((key) => requireNumberOrNull(species, key, path));
 		}
-		requireKey(project, 'climate', '');
-		requirePlainObject(project.climate, 'climate', 'Climate');
-		rejectUnknownKeys(project.climate, 'climate', CLIMATE_KEYS);
-		for (let k = 0; k < CLIMATE_KEYS.length; k += 1) requireKey(project.climate, CLIMATE_KEYS[k], 'climate');
+		requireSection(project, 'climate', 'Climate', CLIMATE_KEYS);
 		requireEnum(project.climate, 'preset', 'climate', Object.keys(CLIMATE_PRESETS).concat(['custom']));
 		requireEnum(project.climate, 'season', 'climate', SEASONS);
 		for (let k = 2; k < CLIMATE_KEYS.length; k += 1) requireNumber(project.climate, CLIMATE_KEYS[k], 'climate');
-		requireKey(project, 'storm', '');
-		requirePlainObject(project.storm, 'storm', 'Storm');
-		rejectUnknownKeys(project.storm, 'storm', STORM_KEYS);
-		for (let k = 0; k < STORM_KEYS.length; k += 1) requireKey(project.storm, STORM_KEYS[k], 'storm');
+		requireSection(project, 'storm', 'Storm', STORM_KEYS);
 		requireEnum(project.storm, 'preset', 'storm', Object.keys(STORM_PRESETS).concat(['custom']));
-		requireNumber(project.storm, 'rainfallMm', 'storm');
-		requireNumber(project.storm, 'intensityMmPerHour', 'storm');
-		requireNumber(project.storm, 'durationHours', 'storm');
-		requireKey(project, 'settings', '');
-		requirePlainObject(project.settings, 'settings', 'Settings');
-		rejectUnknownKeys(project.settings, 'settings', SETTINGS_KEYS);
-		for (let k = 0; k < SETTINGS_KEYS.length; k += 1) requireKey(project.settings, SETTINGS_KEYS[k], 'settings');
-		requireNumber(project.settings, 'irrigationEfficiency', 'settings');
-		requireNumber(project.settings, 'effectiveRainFraction', 'settings');
-		requireNumber(project.settings, 'seasonalRainfallMm', 'settings');
+		['rainfallMm', 'intensityMmPerHour', 'durationHours'].forEach((key) => requireNumber(project.storm, key, 'storm'));
+		requireSection(project, 'settings', 'Settings', SETTINGS_KEYS);
+		['irrigationEfficiency', 'effectiveRainFraction', 'seasonalRainfallMm'].forEach((key) => requireNumber(project.settings, key, 'settings'));
 		requireInteger(project.settings, 'growingSeasonDays', 'settings');
 		requireNumber(project.settings, 'waterCostPerM3', 'settings');
 		requireNumber(project.settings, 'laborRatePerHour', 'settings');
@@ -1359,28 +1325,20 @@
 			const entries = Object.keys(project.settings.modelOverrides[key]);
 			for (let m = 0; m < entries.length; m += 1) requireNumber(project.settings.modelOverrides[key], entries[m], path);
 		}
-		requireKey(project, 'referenceImage', '');
-		requirePlainObject(project.referenceImage, 'referenceImage', 'Reference image');
-		rejectUnknownKeys(project.referenceImage, 'referenceImage', REFERENCE_IMAGE_KEYS);
-		for (let k = 0; k < REFERENCE_IMAGE_KEYS.length; k += 1) requireKey(project.referenceImage, REFERENCE_IMAGE_KEYS[k], 'referenceImage');
+		requireSection(project, 'referenceImage', 'Reference image', REFERENCE_IMAGE_KEYS);
 		const image = project.referenceImage;
 		requireNumber(image, 'opacity', 'referenceImage');
 		if (image.scaleLine !== null) {
 			requirePlainObject(image.scaleLine, 'referenceImage.scaleLine', 'Scale line');
 			rejectUnknownKeys(image.scaleLine, 'referenceImage.scaleLine', SCALE_LINE_KEYS);
 			for (let k = 0; k < SCALE_LINE_KEYS.length; k += 1) {
-				requireKey(image.scaleLine, SCALE_LINE_KEYS[k], 'referenceImage.scaleLine');
 				requireNumber(image.scaleLine, SCALE_LINE_KEYS[k], 'referenceImage.scaleLine');
 			}
 		}
-		requireNumber(image, 'offsetXM', 'referenceImage');
-		requireNumber(image, 'offsetYM', 'referenceImage');
-		requireNumber(image, 'rotationDeg', 'referenceImage');
+		['offsetXM', 'offsetYM', 'rotationDeg'].forEach((key) => requireNumber(image, key, 'referenceImage'));
 		requireNumberOrNull(image, 'metersPerPixel', 'referenceImage');
 		if (image.imageMimeType !== null && typeof image.imageMimeType !== 'string') fail('referenceImage.imageMimeType', 'referenceImage.imageMimeType must be text or null');
-		requireNumberOrNull(image, 'imageByteSize', 'referenceImage');
-		requireNumberOrNull(image, 'imageWidthPx', 'referenceImage');
-		requireNumberOrNull(image, 'imageHeightPx', 'referenceImage');
+		['imageByteSize', 'imageWidthPx', 'imageHeightPx'].forEach((key) => requireNumberOrNull(image, key, 'referenceImage'));
 		if (unknownTop.length > 0) fail(unknownTop[0], 'Unknown key ' + unknownTop[0]);
 	}
 	function plantingsTooMany(project) {
@@ -2366,39 +2324,61 @@
 			cells: scenario,
 		};
 	}
-	function computeGeometry(project, rasterBundle) {
-		return {
-			baseline: scenarioGeometry(project, rasterBundle.baseline),
-			proposed: scenarioGeometry(project, rasterBundle.proposed),
-		};
+	// Running sum over the cells within 2 m along one axis. Lines never wrap into each other.
+	function smear(field, count, step, lines, lineStep) {
+		const reach = 2000 / CELL_MM;
+		const out = new Float64Array(field.length);
+		for (let line = 0; line < lines; line += 1) {
+			const start = line * lineStep;
+			let sum = 0;
+			for (let k = -reach; k < count; k += 1) {
+				if (k + reach < count) sum += field[start + (k + reach) * step];
+				if (k > reach) sum -= field[start + (k - reach - 1) * step];
+				if (k >= 0) out[start + k * step] = sum;
+			}
+		}
+		return out;
 	}
-	function computeCanopy(project, rasterBundle) {
-		return { baseline: canopyMetrics(rasterBundle.baseline), proposed: canopyMetrics(rasterBundle.proposed) };
+	// Air temperature index in °C against open ground, separate from every reported metric.
+	// Sunlit hard surface nearby warms by up to 3.9 °C, the top of the EPA 1 to 7 °F daytime heat island range.
+	// The air screening equation, applied to the same neighborhood, cools. Both fade out over 4 m.
+	function thermalLens(project, cells) {
+		const { nx, ny, mask, cover, shadeProduct } = cells;
+		const solar = Math.min(1, solarFactorForRadiation(project.climate.netRadiationMJm2day));
+		const et0Demand = Math.max(0, computeReferenceEvapotranspiration(project.climate).et0MmDay);
+		const heat = RASTER_COVER_KEYS.map((key) => (isImperviousCover(key)
+			? 3.9 * solar * Math.min(1, absorptanceForSurface(key, project.settings.modelOverrides) / 0.90) : 0));
+		function nearby(read) {
+			let field = Float64Array.from(mask, (inside, i) => (inside ? read(i) : 0));
+			for (let pass = 0; pass < 2; pass += 1) field = smear(smear(field, nx, 1, ny, nx), ny, nx, nx, 1);
+			return field;
+		}
+		const area = nearby(() => 1);
+		const warm = nearby((i) => heat[cover[i]] * Math.max(1 - SHADE_CAP, shadeProduct[i]));
+		const green = nearby((i) => (cells.canopyCount[i] ? 1 : cells.lowVegetationCount[i] ? 0.5 : 0));
+		let sum = 0;
+		const values = Float32Array.from(mask, (inside, i) => {
+			if (!inside) return NaN;
+			const value = warm[i] / area[i] - estimateAirTemperatureBenefit({
+				canopyUnionAreaM2: green[i], lowVegetationOnlyAreaM2: 0, rasterSiteAreaM2: area[i], et0Demand,
+			}).centralC;
+			sum += value;
+			return value;
+		});
+		return { values, meanC: sum / cells.boundaryCellCount };
 	}
-	function computeEvapotranspiration(project, rasterBundle) {
-		return {
-			baseline: evapotranspirationMetrics(project, rasterBundle.baseline),
-			proposed: evapotranspirationMetrics(project, rasterBundle.proposed),
-		};
+	// The proposed results computeAll would return once this planting is added.
+	function previewPlanting(project, planting) {
+		const next = validateProject(Object.assign({}, project, { plantings: project.plantings.concat(planting) }));
+		return scenarioSections(next, buildScenario(next, buildGrid(next.site.boundary), 'proposed', next.settings.analysisYear, false, false));
 	}
-	function computeMicroclimate(project, rasterBundle) {
-		return {
-			baseline: microclimateMetrics(project, rasterBundle.baseline),
-			proposed: microclimateMetrics(project, rasterBundle.proposed),
-		};
-	}
-	function computeStormwater(project, rasterBundle) {
-		return {
-			baseline: stormwaterMetrics(project, rasterBundle.baseline),
-			proposed: stormwaterMetrics(project, rasterBundle.proposed),
-		};
-	}
-	function computeBiodiversity(project, rasterBundle) {
-		return {
-			baseline: biodiversityMetrics(project, rasterBundle.baseline),
-			proposed: biodiversityMetrics(project, rasterBundle.proposed),
-		};
-	}
+	const perScenario = (metrics) => (project, raster) => ({ baseline: metrics(project, raster.baseline), proposed: metrics(project, raster.proposed) });
+	const computeGeometry = perScenario(scenarioGeometry);
+	const computeCanopy = perScenario((project, scenario) => canopyMetrics(scenario));
+	const computeEvapotranspiration = perScenario(evapotranspirationMetrics);
+	const computeMicroclimate = perScenario(microclimateMetrics);
+	const computeStormwater = perScenario(stormwaterMetrics);
+	const computeBiodiversity = perScenario(biodiversityMetrics);
 	function signedDifference(baselineValue, proposedValue) {
 		if (baselineValue === null || proposedValue === null) return null;
 		return proposedValue - baselineValue;
@@ -2869,6 +2849,7 @@
 		const add = (section, key, phase, value, unit, method) => {
 			rows.push([section, key, phase, value === null ? '' : formatExportNumber(value), unit, method, value === null ? nullNote(key) : '']);
 		};
+		const addRows = (section, phase, method, list) => list.forEach(([key, value, unit, own = method]) => add(section, key, phase, value, unit, own));
 		const geometry = result.baseline.geometry;
 		add('site', 'analysis_year', 'project', result.meta.analysisYear, 'years', PLANNING);
 		add('site', 'raster_site_area_m2', 'project', geometry.rasterSiteAreaM2, 'm²', PLANNING);
@@ -2876,67 +2857,87 @@
 		for (let p = 0; p < PHASES.length; p += 1) {
 			const phase = PHASES[p];
 			const scenario = result[phase];
-			add('site', 'impervious_area_m2', phase, scenario.geometry.imperviousAreaM2, 'm²', PLANNING);
-			add('site', 'impervious_pct', phase, scenario.geometry.imperviousPct, 'percent', PLANNING);
-			add('canopy', 'canopy_area_m2', phase, scenario.canopy.canopyAreaM2, 'm²', PLANNING);
-			add('canopy', 'canopy_pct', phase, scenario.canopy.canopyPct, 'percent', PLANNING);
-			add('canopy', 'low_vegetation_area_m2', phase, scenario.canopy.lowVegetationAreaM2, 'm²', PLANNING);
-			add('canopy', 'low_vegetation_pct', phase, scenario.canopy.lowVegetationPct, 'percent', PLANNING);
-			add('canopy', 'leaf_area_m2', phase, scenario.canopy.leafAreaM2, 'm²', PLANNING);
+			addRows('site', phase, PLANNING, [
+				['impervious_area_m2', scenario.geometry.imperviousAreaM2, 'm²'],
+				['impervious_pct', scenario.geometry.imperviousPct, 'percent'],
+			]);
+			addRows('canopy', phase, PLANNING, [
+				['canopy_area_m2', scenario.canopy.canopyAreaM2, 'm²'],
+				['canopy_pct', scenario.canopy.canopyPct, 'percent'],
+				['low_vegetation_area_m2', scenario.canopy.lowVegetationAreaM2, 'm²'],
+				['low_vegetation_pct', scenario.canopy.lowVegetationPct, 'percent'],
+				['leaf_area_m2', scenario.canopy.leafAreaM2, 'm²'],
+			]);
 			const micro = scenario.microclimate;
-			add('microclimate', 'evapotranspiration_l_day', phase, scenario.evapotranspiration.litersDay, 'L/day', CALIBRATED);
-			add('microclimate', 'latent_energy_kwh_day', phase, scenario.evapotranspiration.latentEnergyKwhDay, 'kWh/day', CALIBRATED);
-			add('microclimate', 'surface_cooling_low_c', phase, micro.surfaceCoolingLowC, '°C', CALIBRATED);
-			add('microclimate', 'surface_cooling_mean_c', phase, micro.surfaceCoolingMeanC, '°C', CALIBRATED);
-			add('microclimate', 'surface_cooling_high_c', phase, micro.surfaceCoolingHighC, '°C', CALIBRATED);
-			add('microclimate', 'target_hardscape_area_m2', phase, micro.targetHardscapeAreaM2, 'm²', CALIBRATED);
-			add('microclimate', 'asphalt_surface_cooling_mean_c', phase, micro.asphaltSurfaceCoolingMeanC, '°C', CALIBRATED);
-			add('microclimate', 'asphalt_target_area_m2', phase, micro.asphaltTargetAreaM2, 'm²', CALIBRATED);
-			add('microclimate', 'concrete_pavers_surface_cooling_mean_c', phase, micro.concretePaversSurfaceCoolingMeanC, '°C', CALIBRATED);
-			add('microclimate', 'concrete_pavers_target_area_m2', phase, micro.concretePaversTargetAreaM2, 'm²', CALIBRATED);
-			add('microclimate', 'roof_surface_cooling_mean_c', phase, micro.roofSurfaceCoolingMeanC, '°C', CALIBRATED);
-			add('microclimate', 'roof_target_area_m2', phase, micro.roofTargetAreaM2, 'm²', CALIBRATED);
-			add('microclimate', 'air_temperature_screening_low_c', phase, micro.airTemperatureScreeningLowC, '°C', CALIBRATED);
-			add('microclimate', 'air_temperature_screening_central_c', phase, micro.airTemperatureScreeningCentralC, '°C', CALIBRATED);
-			add('microclimate', 'air_temperature_screening_high_c', phase, micro.airTemperatureScreeningHighC, '°C', CALIBRATED);
+			addRows('microclimate', phase, CALIBRATED, [
+				['evapotranspiration_l_day', scenario.evapotranspiration.litersDay, 'L/day'],
+				['latent_energy_kwh_day', scenario.evapotranspiration.latentEnergyKwhDay, 'kWh/day'],
+				['surface_cooling_low_c', micro.surfaceCoolingLowC, '°C'],
+				['surface_cooling_mean_c', micro.surfaceCoolingMeanC, '°C'],
+				['surface_cooling_high_c', micro.surfaceCoolingHighC, '°C'],
+				['target_hardscape_area_m2', micro.targetHardscapeAreaM2, 'm²'],
+				['asphalt_surface_cooling_mean_c', micro.asphaltSurfaceCoolingMeanC, '°C'],
+				['asphalt_target_area_m2', micro.asphaltTargetAreaM2, 'm²'],
+				['concrete_pavers_surface_cooling_mean_c', micro.concretePaversSurfaceCoolingMeanC, '°C'],
+				['concrete_pavers_target_area_m2', micro.concretePaversTargetAreaM2, 'm²'],
+				['roof_surface_cooling_mean_c', micro.roofSurfaceCoolingMeanC, '°C'],
+				['roof_target_area_m2', micro.roofTargetAreaM2, 'm²'],
+				['air_temperature_screening_low_c', micro.airTemperatureScreeningLowC, '°C'],
+				['air_temperature_screening_central_c', micro.airTemperatureScreeningCentralC, '°C'],
+				['air_temperature_screening_high_c', micro.airTemperatureScreeningHighC, '°C'],
+			]);
 			const water = scenario.stormwater;
-			add('stormwater', 'composite_cn', phase, water.compositeCN, 'dimensionless coefficient', CALIBRATED);
-			add('stormwater', 'composite_c', phase, water.compositeC, 'dimensionless coefficient', CALIBRATED);
-			add('stormwater', 'scs_runoff_volume_m3', phase, water.scsRunoffVolumeM3, 'm³', PUBLISHED);
-			add('stormwater', 'gross_interception_m3', phase, water.grossInterceptionM3, 'm³', CALIBRATED);
-			add('stormwater', 'connected_interception_credit_m3', phase, water.connectedInterceptionCreditM3, 'm³', CALIBRATED);
-			add('stormwater', 'combined_runoff_volume_m3', phase, water.combinedRunoffVolumeM3, 'm³', CALIBRATED);
-			add('stormwater', 'rational_peak_flow_m3s', phase, water.rationalPeakFlowM3s, 'm³/s', PUBLISHED);
+			addRows('stormwater', phase, CALIBRATED, [
+				['composite_cn', water.compositeCN, 'dimensionless coefficient'],
+				['composite_c', water.compositeC, 'dimensionless coefficient'],
+				['scs_runoff_volume_m3', water.scsRunoffVolumeM3, 'm³', PUBLISHED],
+				['gross_interception_m3', water.grossInterceptionM3, 'm³'],
+				['connected_interception_credit_m3', water.connectedInterceptionCreditM3, 'm³'],
+				['combined_runoff_volume_m3', water.combinedRunoffVolumeM3, 'm³'],
+				['rational_peak_flow_m3s', water.rationalPeakFlowM3s, 'm³/s', PUBLISHED],
+			]);
 			const diversity = scenario.biodiversity;
-			add('biodiversity', 'score', phase, diversity.score, 'points out of 100', PLANNING);
-			add('biodiversity', 'richness', phase, diversity.richness, 'species count', PLANNING);
-			add('biodiversity', 'shannon', phase, diversity.shannon, 'dimensionless 0-1', PLANNING);
-			add('biodiversity', 'evenness_score', phase, diversity.evennessScore, 'dimensionless 0-1', PLANNING);
-			add('biodiversity', 'native_share', phase, diversity.nativeShare, 'dimensionless 0-1', PLANNING);
-			add('biodiversity', 'bloom_continuity', phase, diversity.bloomContinuity, 'dimensionless 0-1', PLANNING);
-			add('biodiversity', 'represented_layers', phase, diversity.representedLayers, 'layer count 0-4', PLANNING);
-			add('biodiversity', 'layer_score', phase, diversity.layerScore, 'dimensionless 0-1', PLANNING);
-			add('biodiversity', 'pollinator_score', phase, diversity.pollinatorScore, 'dimensionless 0-1', PLANNING);
+			addRows('biodiversity', phase, PLANNING, [
+				['score', diversity.score, 'points out of 100'],
+				['richness', diversity.richness, 'species count'],
+				['shannon', diversity.shannon, 'dimensionless 0-1'],
+				['evenness_score', diversity.evennessScore, 'dimensionless 0-1'],
+				['native_share', diversity.nativeShare, 'dimensionless 0-1'],
+				['bloom_continuity', diversity.bloomContinuity, 'dimensionless 0-1'],
+				['represented_layers', diversity.representedLayers, 'layer count 0-4'],
+				['layer_score', diversity.layerScore, 'dimensionless 0-1'],
+				['pollinator_score', diversity.pollinatorScore, 'dimensionless 0-1'],
+			]);
 		}
 		const delta = result.delta;
-		add('canopy', 'canopy_area_benefit_m2', 'delta', delta.canopyAreaBenefitM2, 'm²', PLANNING);
-		add('canopy', 'canopy_pct_benefit_points', 'delta', delta.canopyPctBenefitPoints, 'percentage points', PLANNING);
-		add('canopy', 'low_vegetation_area_benefit_m2', 'delta', delta.lowVegetationAreaBenefitM2, 'm²', PLANNING);
-		add('canopy', 'low_vegetation_pct_benefit_points', 'delta', delta.lowVegetationPctBenefitPoints, 'percentage points', PLANNING);
-		add('canopy', 'leaf_area_benefit_m2', 'delta', delta.leafAreaBenefitM2, 'm²', PLANNING);
-		add('site', 'impervious_area_reduction_m2', 'delta', delta.imperviousAreaReductionM2, 'm²', PLANNING);
-		add('site', 'impervious_pct_reduction_points', 'delta', delta.imperviousPctReductionPoints, 'percentage points', PLANNING);
-		add('microclimate', 'evapotranspiration_delta_l_day', 'delta', delta.evapotranspirationDeltaLDay, 'L/day', CALIBRATED);
-		add('microclimate', 'latent_energy_benefit_kwh_day', 'delta', delta.latentEnergyBenefitKwhDay, 'kWh/day', CALIBRATED);
-		add('microclimate', 'surface_cooling_benefit_c', 'delta', delta.surfaceCoolingBenefitC, '°C', CALIBRATED);
-		add('microclimate', 'air_temperature_screening_benefit_c', 'delta', delta.airTemperatureScreeningBenefitC, '°C', CALIBRATED);
-		add('stormwater', 'scs_runoff_volume_reduction_m3', 'delta', delta.scsRunoffVolumeReductionM3, 'm³', PUBLISHED);
-		add('stormwater', 'scs_runoff_volume_reduction_pct', 'delta', delta.scsRunoffVolumeReductionPct, 'percent', PUBLISHED);
-		add('stormwater', 'combined_runoff_volume_reduction_m3', 'delta', delta.combinedRunoffVolumeReductionM3, 'm³', CALIBRATED);
-		add('stormwater', 'combined_runoff_volume_reduction_pct', 'delta', delta.combinedRunoffVolumeReductionPct, 'percent', CALIBRATED);
-		add('stormwater', 'rational_peak_flow_reduction_m3s', 'delta', delta.rationalPeakFlowReductionM3s, 'm³/s', PUBLISHED);
-		add('stormwater', 'rational_peak_flow_reduction_pct', 'delta', delta.rationalPeakFlowReductionPct, 'percent', PUBLISHED);
-		add('biodiversity', 'biodiversity_score_benefit', 'delta', delta.biodiversityScoreBenefit, 'points out of 100', PLANNING);
+		addRows('canopy', 'delta', PLANNING, [
+			['canopy_area_benefit_m2', delta.canopyAreaBenefitM2, 'm²'],
+			['canopy_pct_benefit_points', delta.canopyPctBenefitPoints, 'percentage points'],
+			['low_vegetation_area_benefit_m2', delta.lowVegetationAreaBenefitM2, 'm²'],
+			['low_vegetation_pct_benefit_points', delta.lowVegetationPctBenefitPoints, 'percentage points'],
+			['leaf_area_benefit_m2', delta.leafAreaBenefitM2, 'm²'],
+		]);
+		addRows('site', 'delta', PLANNING, [
+			['impervious_area_reduction_m2', delta.imperviousAreaReductionM2, 'm²'],
+			['impervious_pct_reduction_points', delta.imperviousPctReductionPoints, 'percentage points'],
+		]);
+		addRows('microclimate', 'delta', CALIBRATED, [
+			['evapotranspiration_delta_l_day', delta.evapotranspirationDeltaLDay, 'L/day'],
+			['latent_energy_benefit_kwh_day', delta.latentEnergyBenefitKwhDay, 'kWh/day'],
+			['surface_cooling_benefit_c', delta.surfaceCoolingBenefitC, '°C'],
+			['air_temperature_screening_benefit_c', delta.airTemperatureScreeningBenefitC, '°C'],
+		]);
+		addRows('stormwater', 'delta', PUBLISHED, [
+			['scs_runoff_volume_reduction_m3', delta.scsRunoffVolumeReductionM3, 'm³'],
+			['scs_runoff_volume_reduction_pct', delta.scsRunoffVolumeReductionPct, 'percent'],
+			['combined_runoff_volume_reduction_m3', delta.combinedRunoffVolumeReductionM3, 'm³', CALIBRATED],
+			['combined_runoff_volume_reduction_pct', delta.combinedRunoffVolumeReductionPct, 'percent', CALIBRATED],
+			['rational_peak_flow_reduction_m3s', delta.rationalPeakFlowReductionM3s, 'm³/s'],
+			['rational_peak_flow_reduction_pct', delta.rationalPeakFlowReductionPct, 'percent'],
+		]);
+		addRows('biodiversity', 'delta', PLANNING, [
+			['biodiversity_score_benefit', delta.biodiversityScoreBenefit, 'points out of 100'],
+		]);
 		const budget = result.budget;
 		for (let y = 0; y < BUDGET_SNAPSHOT_YEARS.length; y += 1) {
 			const year = BUDGET_SNAPSHOT_YEARS[y];
@@ -2995,10 +2996,6 @@
 	function escapeMarkdown(text) {
 		return String(text).replace(/[\u0021-\u002F\u003A-\u0040\u005B-\u0060\u007B-\u007E]/g, (character) => '\\' + character);
 	}
-	function reportRow(label, baselineValue, proposedValue, changeValue, increment, unit, method) {
-		return '| ' + label + ' | ' + formatNumber(baselineValue, increment) + ' | ' + formatNumber(proposedValue, increment) +
-			' | ' + formatNumber(changeValue, increment) + ' | ' + unit + ' | ' + method + ' |';
-	}
 	const REPORT_REFERENCES = Object.freeze([
 		'Nowak, D. J. 2024. Understanding i-Tree, 2023 summary of programs and methods. USDA Forest Service GTR NRS-200. https://www.fs.usda.gov/nrs/pubs/gtr/gtr_nrs200-2023.pdf',
 		'Hirabayashi, S. 2013. i-Tree Eco precipitation interception model descriptions, version 1.3. https://www.itreetools.org/documents/61/iTree_Eco_Precipitation_Interception_Model_Descriptions.pdf',
@@ -3045,11 +3042,9 @@
 		const delta = computed.delta;
 		const settings = canonical.settings;
 		const I = INCREMENTS;
-		const lines = [];
-		lines.push('# Leaf City plan report');
-		lines.push('');
-		lines.push('## Project summary');
-		lines.push('');
+		const lines = ['# Leaf City plan report'];
+		const heading = (text) => lines.push('', text, '');
+		heading('## Project summary');
 		lines.push('| Item | Value |');
 		lines.push('| --- | --- |');
 		lines.push('| Project | ' + escapeMarkdown(canonical.projectName || 'Untitled Leaf City plan') + ' |');
@@ -3060,9 +3055,7 @@
 		lines.push('| Engine version | ' + VERSION + ' |');
 		lines.push('');
 		lines.push('Every number is an estimate for planning and education. Benefits are conditional on establishment and are not reduced by expected mortality. This report is not a field measurement or an engineering certification.');
-		lines.push('');
-		lines.push('## Inputs');
-		lines.push('');
+		heading('## Inputs');
 		lines.push('| Input | Value | Unit |');
 		lines.push('| --- | --- | --- |');
 		const inputRow = (label, value, unit) => lines.push('| ' + label + ' | ' + value + ' | ' + unit + ' |');
@@ -3078,28 +3071,28 @@
 		inputRow('Seasonal rainfall', formatNumber(settings.seasonalRainfallMm, I.temperature), 'mm');
 		inputRow('Growing season length', settings.growingSeasonDays, 'days');
 		inputRow('Irrigation efficiency', formatNumber(settings.irrigationEfficiency, 0.01), '');
-		lines.push('');
-		lines.push('## Results');
-		lines.push('');
+		heading('## Results');
 		lines.push('Baseline and proposed values are each computed in full for analysis year ' + settings.analysisYear + '. A change is proposed minus baseline, except that a reduction is baseline minus proposed.');
 		lines.push('');
+		const resultRow = (label, section, key, change, increment, unit, method) => lines.push('| ' + [label,
+			...[baseline[section][key], proposed[section][key], change].map((value) => formatNumber(value, increment)), unit, method].join(' | ') + ' |');
 		lines.push('| Measure | Baseline | Proposed | Change | Unit | Method |');
 		lines.push('| --- | --- | --- | --- | --- | --- |');
-		lines.push(reportRow('Canopy cover', baseline.canopy.canopyAreaM2, proposed.canopy.canopyAreaM2, delta.canopyAreaBenefitM2, I.area, 'm²', PLANNING));
-		lines.push(reportRow('Canopy share of site', baseline.canopy.canopyPct, proposed.canopy.canopyPct, delta.canopyPctBenefitPoints, I.percent, 'percent and percentage points', PLANNING));
-		lines.push(reportRow('Low vegetation', baseline.canopy.lowVegetationAreaM2, proposed.canopy.lowVegetationAreaM2, delta.lowVegetationAreaBenefitM2, I.area, 'm²', PLANNING));
-		lines.push(reportRow('Leaf area', baseline.canopy.leafAreaM2, proposed.canopy.leafAreaM2, delta.leafAreaBenefitM2, I.area, 'm²', PLANNING));
-		lines.push(reportRow('Impervious cover', baseline.geometry.imperviousAreaM2, proposed.geometry.imperviousAreaM2, delta.imperviousAreaReductionM2, I.area, 'm²', PLANNING));
-		lines.push(reportRow('Surface shade cooling, mean', baseline.microclimate.surfaceCoolingMeanC, proposed.microclimate.surfaceCoolingMeanC, delta.surfaceCoolingBenefitC, I.temperature, '°C', CALIBRATED));
-		lines.push(reportRow('Air temperature screening', baseline.microclimate.airTemperatureScreeningCentralC, proposed.microclimate.airTemperatureScreeningCentralC, delta.airTemperatureScreeningBenefitC, I.temperature, '°C', CALIBRATED));
-		lines.push(reportRow('Plant evapotranspiration', baseline.evapotranspiration.litersDay, proposed.evapotranspiration.litersDay, delta.evapotranspirationDeltaLDay, I.liters, 'L/day', CALIBRATED));
-		lines.push(reportRow('Latent energy equivalent', baseline.evapotranspiration.latentEnergyKwhDay, proposed.evapotranspiration.latentEnergyKwhDay, delta.latentEnergyBenefitKwhDay, I.energy, 'kWh/day', CALIBRATED));
-		lines.push(reportRow('Combined runoff volume', baseline.stormwater.combinedRunoffVolumeM3, proposed.stormwater.combinedRunoffVolumeM3, delta.combinedRunoffVolumeReductionM3, I.runoff, 'm³', CALIBRATED));
-		lines.push(reportRow('Peak flow', baseline.stormwater.rationalPeakFlowM3s, proposed.stormwater.rationalPeakFlowM3s, delta.rationalPeakFlowReductionM3s, I.flow, 'm³/s', PUBLISHED));
-		lines.push(reportRow('Composite curve number', baseline.stormwater.compositeCN, proposed.stormwater.compositeCN, null, I.coefficient, 'coefficient', CALIBRATED));
-		lines.push(reportRow('Composite Rational C', baseline.stormwater.compositeC, proposed.stormwater.compositeC, null, I.coefficient, 'coefficient', CALIBRATED));
-		lines.push(reportRow('Biodiversity score', baseline.biodiversity.score, proposed.biodiversity.score, delta.biodiversityScoreBenefit, I.score, 'points out of 100', PLANNING));
-		lines.push(reportRow('Species richness', baseline.biodiversity.richness, proposed.biodiversity.richness, null, I.count, 'species', PLANNING));
+		resultRow('Canopy cover', 'canopy', 'canopyAreaM2', delta.canopyAreaBenefitM2, I.area, 'm²', PLANNING);
+		resultRow('Canopy share of site', 'canopy', 'canopyPct', delta.canopyPctBenefitPoints, I.percent, 'percent and percentage points', PLANNING);
+		resultRow('Low vegetation', 'canopy', 'lowVegetationAreaM2', delta.lowVegetationAreaBenefitM2, I.area, 'm²', PLANNING);
+		resultRow('Leaf area', 'canopy', 'leafAreaM2', delta.leafAreaBenefitM2, I.area, 'm²', PLANNING);
+		resultRow('Impervious cover', 'geometry', 'imperviousAreaM2', delta.imperviousAreaReductionM2, I.area, 'm²', PLANNING);
+		resultRow('Surface shade cooling, mean', 'microclimate', 'surfaceCoolingMeanC', delta.surfaceCoolingBenefitC, I.temperature, '°C', CALIBRATED);
+		resultRow('Air temperature screening', 'microclimate', 'airTemperatureScreeningCentralC', delta.airTemperatureScreeningBenefitC, I.temperature, '°C', CALIBRATED);
+		resultRow('Plant evapotranspiration', 'evapotranspiration', 'litersDay', delta.evapotranspirationDeltaLDay, I.liters, 'L/day', CALIBRATED);
+		resultRow('Latent energy equivalent', 'evapotranspiration', 'latentEnergyKwhDay', delta.latentEnergyBenefitKwhDay, I.energy, 'kWh/day', CALIBRATED);
+		resultRow('Combined runoff volume', 'stormwater', 'combinedRunoffVolumeM3', delta.combinedRunoffVolumeReductionM3, I.runoff, 'm³', CALIBRATED);
+		resultRow('Peak flow', 'stormwater', 'rationalPeakFlowM3s', delta.rationalPeakFlowReductionM3s, I.flow, 'm³/s', PUBLISHED);
+		resultRow('Composite curve number', 'stormwater', 'compositeCN', null, I.coefficient, 'coefficient', CALIBRATED);
+		resultRow('Composite Rational C', 'stormwater', 'compositeC', null, I.coefficient, 'coefficient', CALIBRATED);
+		resultRow('Biodiversity score', 'biodiversity', 'score', delta.biodiversityScoreBenefit, I.score, 'points out of 100', PLANNING);
+		resultRow('Species richness', 'biodiversity', 'richness', null, I.count, 'species', PLANNING);
 		lines.push('');
 		lines.push('The year 0 establishment irrigation deficit is ' + formatNumber(computed.budget.snapshots['0'].irrigationDeficitL, I.liters) + ' L, a leaf-on growing-season planning water budget rather than a benefit. The ten-year irrigation total is ' + formatNumber(computed.budget.totals.tenYearIrrigationL, I.liters) + ' L and the ten-year maintenance total is ' + formatNumber(computed.budget.totals.tenYearMaintenanceHours, I.hours) + ' h, both covering growing seasons 0 through 9.');
 		lines.push('');
@@ -3109,9 +3102,7 @@
 			const snapshot = computed.budget.snapshots[String(BUDGET_SNAPSHOT_YEARS[y])];
 			lines.push('| ' + snapshot.year + ' | ' + formatNumber(snapshot.irrigationDeficitL, I.liters) + ' | ' + formatNumber(snapshot.maintenanceHours, I.hours) + ' | ' + formatNumber(snapshot.expectedLossPlants, I.count) + ' | ' + formatNumber(snapshot.expectedLossAreaM2, I.area) + ' |');
 		}
-		lines.push('');
-		lines.push('## Methods');
-		lines.push('');
+		heading('## Methods');
 		for (let i = 0; i < REPORT_METHODS.length; i += 1) {
 			lines.push('### ' + REPORT_METHODS[i][0]);
 			lines.push('');
@@ -3121,9 +3112,7 @@
 		lines.push('### Uncertainty');
 		lines.push('');
 		lines.push(PLANNING + '. Surface and air temperature results are separate screening estimates and are never added. Physical benefits are conditional on establishment. Replacement plants and existing canopy growth are outside the version 1 model.');
-		lines.push('');
-		lines.push('## Assumptions and limits');
-		lines.push('');
+		heading('## Assumptions and limits');
 		for (let i = 0; i < REPORT_LIMITS.length; i += 1) lines.push('- ' + REPORT_LIMITS[i]);
 		lines.push('');
 		if (computed.warnings.length > 0) {
@@ -3136,9 +3125,7 @@
 		} else {
 			lines.push('The plan triggers no model warnings.');
 		}
-		lines.push('');
-		lines.push('## References');
-		lines.push('');
+		heading('## References');
 		for (let i = 0; i < REPORT_REFERENCES.length; i += 1) lines.push((i + 1) + '. ' + REPORT_REFERENCES[i]);
 		return lines.join('\n') + '\n';
 	}
@@ -3182,6 +3169,8 @@
 		computeBudget,
 		computeAll,
 		corridor,
+		thermalLens,
+		previewPlanting,
 		createDemoProject,
 		demoState,
 		serializeProject,

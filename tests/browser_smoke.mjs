@@ -7,7 +7,8 @@
  * motion, the responsive layouts, and a keyboard-only run of the guide all behave. The analysis year, typed
  * coordinates and site sizes, override keys, card labels, and keyboard-only creation are checked against the
  * engine, text contrast is measured in both themes, and the Compare step layout, the clean sample plan notes, and
- * the refusal message below the map tools are checked. Screenshots, the PDF, and downloads go to a temporary
+ * the refusal message below the map tools are checked. The thermal lens, the live placement preview and one key undo
+ * run at three sizes. Screenshots, the PDF, and downloads go to a temporary
  * folder that is deleted.
  *
  *   node tests/browser_smoke.mjs            run everything
@@ -718,7 +719,7 @@ async function main() {
     check('the autosaved plan is restored after a reload', Boolean(await waitFor(() => text('#coordinateHint'), (value) => value && value.includes('Restored'), 'the restore message')));
 
     // Offline reload through the service worker
-    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v13') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
+    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v14') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
     ignoreNetwork = true;
     await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sid);
     await cdp.send('Page.reload', {}, sid);
@@ -1126,6 +1127,93 @@ async function main() {
         await evaluate(count => window.__tones.length === count && document.querySelector('.corridor path') !== null &&
           !document.querySelector('.corridor').getAnimations({ subtree: true }).length, feedback.notes.length));
       await waitFor(() => evaluate(() => !document.querySelector('.corridor')), Boolean, 'corridor to clear');
+    }
+
+    // Thermal lens, live placement preview and one key undo, driven with a real pointer and keyboard.
+    for (const [width, height] of [[640, 360], [390, 844], [1280, 800]]) {
+      const size = width + 'x' + height;
+      await setViewport(width, height);
+      await motion('reduce');
+      await evaluate(() => {
+        window.scrollTo(0, 0);
+        window.addEventListener('pagehide', () => localStorage.clear(), { once: true });
+      });
+      await cdp.send('Page.reload', {}, sid);
+      await loaded();
+      await clickSelector('#sampleToggle');
+      await waitFor(savedProject, (project) => project && project.plantings.length === 3, 'the existing site to save');
+      await evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
+      const lens = () => evaluate(() => {
+        const box = (selector) => { const b = document.querySelector(selector).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, h: b.height }; };
+        return { on: document.querySelector('#lensBtn').getAttribute('aria-pressed') === 'true', key: !document.querySelector('#lensKey').hidden,
+          mean: document.querySelector('#lensMean').textContent, tiles: Array.from(document.querySelectorAll('.lens-tile'), (node) => node.textContent),
+          button: box('#lensBtn'), undo: box('#undoBtn'), legend: box('#lensKey'), site: box('#mapSvg .shape'), canvas: document.querySelector('#mapCanvas').toDataURL() };
+      });
+      const clear = (a, b) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
+      const off = await lens();
+      await key('t');
+      const lit = await lens();
+      check('T turns on the thermal lens at ' + size, !off.on && !off.tiles.length && lit.on && lit.key && lit.canvas !== off.canvas && lit.mean === 'Est. air avg +1.1 °C' &&
+        lit.tiles.length >= 20 && lit.tiles.includes('0') && lit.tiles.some((value) => Number(value) >= 3) && lit.tiles.some((value) => Number(value) <= -2), lit.mean + ' ' + lit.tiles.join(' '));
+      check((width < 760 ? '44px' : 'desktop') + ' lens and undo buttons stay in view and clear of the site at ' + size, [lit.button, lit.undo].every((box) => box.h >= (width < 760 ? 44 : 32)) && lit.button.t >= 0 && lit.undo.b <= height &&
+        [lit.button, lit.undo].every((box) => clear(box, lit.site) && clear(box, lit.legend)) && clear(lit.legend, lit.site) && await overflow() <= 0, JSON.stringify([lit.button, lit.undo, lit.legend, lit.site]));
+      await shot('lens-' + size);
+      await key('t');
+      check('T again restores the plain map at ' + size, (await lens()).canvas === off.canvas);
+      await clickSelector('#lensBtn');
+      check('the Thermal button turns the lens on at ' + size, (await lens()).on);
+      const before = await savedProject();
+      await clickSelector('#quickTree');
+      const target = await evaluate(() => { const b = document.querySelector('#mapSvg .shape').getBoundingClientRect(); return { x: b.left + b.width * 0.3, y: b.top + b.height * 0.55 }; });
+      await mouse('mouseMoved', target.x, target.y, { button: 'none', buttons: 0 });
+      const promised = await waitFor(() => text('.gain-next text'), Boolean, 'the placement preview');
+      const forecast = await text('#lensMean');
+      check('hovering previews cooling, the crown and the city average at ' + size, /^-\d.* avg surface/.test(promised) && / → /.test(forecast) &&
+        await evaluate(() => document.querySelector('.preview .draft') !== null) && E.stableStringify(await savedProject()) === E.stableStringify(before), promised + ' | ' + forecast);
+      await shot('preview-' + size);
+      // A real hand shakes, so the pointer slips 3 px while the button is down.
+      await mouse('mousePressed', target.x, target.y);
+      await mouse('mouseMoved', target.x + 2, target.y + 2);
+      await mouse('mouseReleased', target.x + 2, target.y + 2);
+      await sleep(120);
+      const placed = await text('.gain text');
+      const reached = await text('#lensMean');
+      check('the placed tree delivers exactly what the preview said at ' + size, placed === promised && reached === 'Est. air avg ' + forecast.split(' → ')[1], placed + ' | ' + reached);
+      check('the placement is saved and Undo is ready at ' + size, (await waitFor(savedProject, (project) => project.plantings.length === 4, 'the tree to save')) && await evaluate(() => !document.querySelector('#undoBtn').disabled));
+      if (width === 1280) {
+        await evaluate(() => { document.querySelector('#projectName').focus(); document.querySelector('#projectName').select(); });
+        await key('z');
+        await key('t');
+        check('T and Z stay ordinary letters inside a text field', (await evaluate(() => document.querySelector('#projectName').value)) === 'zt' && (await lens()).on && await optionCount() === 8);
+        await evaluate((name) => { document.querySelector('#projectName').value = name; }, before.projectName);
+      }
+      await evaluate(() => document.activeElement.blur());
+      await key('z');
+      const undone = await waitFor(savedProject, (project) => project.plantings.length === 3, 'the undone plan to save');
+      check('Z restores the exact earlier plan and heat map at ' + size, E.stableStringify(undone) === E.stableStringify(before) && (await text('#lensMean')) === lit.mean);
+      if (width === 390) {
+        await clickSelector('#quickTree');
+        await evaluate(() => window.scrollTo(0, 0));
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true }, sid);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [target] }, sid);
+        const held = await waitFor(() => text('.gain-next text'), Boolean, 'the preview under a finger');
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, sid);
+        const tapped = await waitFor(() => text('.gain text'), Boolean, 'the tapped tree');
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false }, sid);
+        check('a held finger previews the tree it then plants', held === promised && tapped === held, held + ' | ' + tapped);
+      }
+      if (width === 1280) {
+        await evaluate(() => document.querySelector('#quickTree').focus());
+        await key('Enter');
+        const seeded = await waitFor(() => text('.gain-next text'), Boolean, 'the drafted tree preview');
+        await typeInto('#coordX', '24');
+        await typeInto('#coordY', '22.5');
+        const typed = await waitFor(() => text('.gain-next text'), (value) => value && value !== seeded, 'the preview to follow the typed coordinates');
+        await evaluate(() => document.querySelector('#coordY').focus());
+        await key('Enter');
+        check('typed coordinates preview the tree that Enter plants', typed === await text('.gain text'), seeded + ' | ' + typed);
+      }
+      await motion('no-preference');
     }
 
     await motion('no-preference');

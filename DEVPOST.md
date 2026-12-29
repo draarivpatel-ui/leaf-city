@@ -10,7 +10,9 @@ Urban planners, teachers, and community groups need to compare what happens when
 
 ## Schoolyard demo
 
-Leaf City v12 opens with all 17 proposed plantings in place on a first visit. The year 5 comparison shows canopy growing from 129.5 to 1,619 m², impervious area falling from 1,550 to 1,250 m², and modeled storm runoff falling from 124.9 to 101.9 m³. Estimated surface cooling rises from 0.40 to 6.78 °C. The biodiversity score rises from 48.5 to 95.5, with 12 species in the proposed plan.
+Leaf City v13 opens with all 17 proposed plantings in place on a first visit. The year 5 comparison shows canopy growing from 129.5 to 1,619 m², impervious area falling from 1,550 to 1,250 m², and modeled storm runoff falling from 124.9 to 101.9 m³. Estimated surface cooling rises from 0.40 to 6.78 °C. The biodiversity score rises from 48.5 to 95.5, with 12 species in the proposed plan.
+
+Press **T** for the thermal lens, a heat map of estimated air temperature over the whole site. Hover with **+ Tree** to preview the exact surface cooling and corridor links before planting, with the heat map updating live. Press **Z** to undo.
 
 Choose **+ Tree** and tap beside a planting. Gold arcs mark nearby crowns and beds. A blue arc marks the cell with the largest gain in surface cooling.
 
@@ -44,8 +46,8 @@ AI coding tools wrote most of the code and tests under Aariv's direction. AI too
 
 ## Verified Test Counts
 
-- Unit and integration tests: `node --test tests/leaf_city.test.mjs` (140/140 passing)
-- Browser smoke test: `node tests/browser_smoke.mjs` (165/165 checks passing)
-- Total source size of the six core shipped app files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`): 494,549 bytes (5,451 bytes headroom under the 500,000-byte budget). This count covers only the six core shipped app files; the browser verification script (`tests/browser_smoke.mjs`), documentation, `LICENSE`, and `.gitignore` are excluded as dev-only tools or non-shipped metadata.
+- Unit and integration tests: `node --test tests/leaf_city.test.mjs` (144/144 passing)
+- Browser smoke test: `node tests/browser_smoke.mjs` (192/192 checks passing)
+- Total source size of the six core shipped app files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`): 498,845 bytes (1,155 bytes headroom under the 500,000-byte budget). This count covers only the six core shipped app files; the browser verification script (`tests/browser_smoke.mjs`), documentation, `LICENSE`, and `.gitignore` are excluded as dev-only tools or non-shipped metadata.
 - Zero external dependencies, zero network requests, zero em or en dashes in runtime sources
-- Works fully offline after first load via service worker cache `leaf-city-shell-v13`
+- Works fully offline after first load via service worker cache `leaf-city-shell-v14`

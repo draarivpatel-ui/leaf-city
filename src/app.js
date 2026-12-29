@@ -31,6 +31,13 @@
 		if (children) children.forEach((child) => node.append(child));
 		return node;
 	}
+	const note = (text) => el('p', { class: 'evidence-note', text });
+	const scroller = (nodes) => el('div', { class: 'table-scroll' }, nodes);
+	const tr = (cells) => el('tr', {}, cells);
+	const th = (text) => el('th', { text });
+	const rowTh = (text) => el('th', { scope: 'row', text });
+	const numTh = (text) => el('th', { class: 'num', text });
+	const numTd = (text) => el('td', { class: 'num', text });
 	function svgEl(tag, attrs, children) {
 		const node = document.createElementNS(SVG_NS, tag);
 		if (attrs) applyAttributes(node, attrs);
@@ -72,6 +79,7 @@
 		drawTarget: 'surface',
 		layers: { surfaces: true, canopy: true, heat: true, stormwater: false, biodiversity: false, reference: true },
 		highlightedMetric: null,
+		lens: false,
 		compare: false,
 		theme: 'auto',
 		muted: false,
@@ -285,19 +293,31 @@
 		scheduleSave();
 		renderAll();
 	}
+	// Without storage every choice still applies for this session.
+	function readStored(key) {
+		try {
+			return localStorage.getItem(key);
+		} catch (error) {
+			return null;
+		}
+	}
+	function store(key, value) {
+		try {
+			localStorage.setItem(key, value);
+			return true;
+		} catch (error) {
+			return false;
+		}
+	}
 	function scheduleSave() {
 		clearTimeout(state.saveTimer);
 		state.saveTimer = setTimeout(saveNow, AUTOSAVE_MS);
 	}
 	function saveNow() {
 		if (state.project.site.boundary === null) return;
-		try {
-			localStorage.setItem(STORAGE_PROJECT, E.serializeProject(state.project));
-		} catch (error) {
-			if (!state.storageWarned) {
-				state.storageWarned = true;
-				toast('Browser could not save plan, stays in memory this session only.', 'warning');
-			}
+		if (!store(STORAGE_PROJECT, E.serializeProject(state.project)) && !state.storageWarned) {
+			state.storageWarned = true;
+			toast('Browser could not save plan, stays in memory this session only.', 'warning');
 		}
 	}
 	function findObject(kind, id) {
@@ -315,14 +335,12 @@
 	function surfaceLabel(surface) {
 		return 'Surface, ' + (SURFACE_LABELS[surface.surfaceType] || surface.surfaceType) + ', ' + (surface.phase === 'baseline' ? 'existing' : 'proposed');
 	}
-	function nextSurfaceId() {
-		const ids = state.project.surfaces.map((item) => item.id).concat(state.project.plantings.map((item) => item.id));
-		return E.nextId(state.project.surfaces.map((item) => item.id), ids, 'surface-');
+	function nextObjectId(list, prefix) {
+		const ids = (items) => items.map((item) => item.id);
+		return E.nextId(ids(list), ids(state.project.surfaces.concat(state.project.plantings)), prefix);
 	}
-	function nextPlantingId() {
-		const ids = state.project.surfaces.map((item) => item.id).concat(state.project.plantings.map((item) => item.id));
-		return E.nextId(state.project.plantings.map((item) => item.id), ids, 'plant-');
-	}
+	const nextSurfaceId = () => nextObjectId(state.project.surfaces, 'surface-');
+	const nextPlantingId = () => nextObjectId(state.project.plantings, 'plant-');
 	const view = { scale: 1, ox: 0, oy: 0, width: 0, height: 0, worldW: 40000, worldH: 25000, fitted: false, userAdjusted: false };
 	function boundarySize() {
 		const boundary = state.project.site.boundary;
@@ -347,9 +365,12 @@
 	function fitView() {
 		syncWorld();
 		const pad = Math.max(24, Math.min(view.width, view.height) * 0.08);
-		view.scale = Math.min(Math.max(1, view.width - pad * 2) / view.worldW, Math.max(1, view.height - pad * 2) / view.worldH);
+		// The map buttons sit in a row above the site, or in a column beside it on a wide, short map.
+		const top = view.side ? pad : Math.max(pad, state.narrow ? 56 : 36);
+		const room = view.height - top - pad;
+		view.scale = Math.min(Math.max(1, view.width - pad * 2) / view.worldW, Math.max(1, room) / view.worldH);
 		view.ox = (view.width - view.worldW * view.scale) / 2;
-		view.oy = (view.height - view.worldH * view.scale) / 2;
+		view.oy = top + (room - view.worldH * view.scale) / 2;
 		view.fitted = true;
 		view.userAdjusted = false;
 	}
@@ -365,6 +386,8 @@
 		const rect = stage.getBoundingClientRect();
 		view.width = Math.max(240, Math.round(rect.width));
 		view.height = Math.max(200, Math.round(rect.height));
+		view.side = view.width > 2 * view.height;
+		stage.classList.toggle('side', view.side);
 		const dpr = Math.min(2, window.devicePixelRatio || 1);
 		const canvas = $('mapCanvas');
 		canvas.width = Math.round(view.width * dpr);
@@ -518,25 +541,7 @@
 		}
 		return layerCache;
 	}
-	function fillShape(ctx, shape) {
-		if (shape.type === 'rect') {
-			const rect = screenRect(shape);
-			ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-		} else if (shape.type === 'circle') {
-			ctx.beginPath();
-			ctx.arc(sx(shape.cx), sy(shape.cy), shape.r * view.scale, 0, Math.PI * 2);
-			ctx.fill();
-		} else {
-			ctx.beginPath();
-			shape.points.forEach((point, i) => {
-				if (i === 0) ctx.moveTo(sx(point.x), sy(point.y));
-				else ctx.lineTo(sx(point.x), sy(point.y));
-			});
-			ctx.closePath();
-			ctx.fill();
-		}
-	}
-	function strokeShape(ctx, shape) {
+	function traceShape(ctx, shape) {
 		ctx.beginPath();
 		if (shape.type === 'rect') {
 			const rect = screenRect(shape);
@@ -544,12 +549,16 @@
 		} else if (shape.type === 'circle') {
 			ctx.arc(sx(shape.cx), sy(shape.cy), shape.r * view.scale, 0, Math.PI * 2);
 		} else {
-			shape.points.forEach((point, i) => {
-				if (i === 0) ctx.moveTo(sx(point.x), sy(point.y));
-				else ctx.lineTo(sx(point.x), sy(point.y));
-			});
+			shape.points.forEach((point) => ctx.lineTo(sx(point.x), sy(point.y)));
 			ctx.closePath();
 		}
+	}
+	function fillShape(ctx, shape) {
+		traceShape(ctx, shape);
+		ctx.fill();
+	}
+	function strokeShape(ctx, shape) {
+		traceShape(ctx, shape);
 		ctx.stroke();
 	}
 	function drawReferenceImage(ctx) {
@@ -617,38 +626,145 @@
 		}
 		ctx.restore();
 	}
-	function celebrate(id, prior, before) {
-		const { cells, canopy } = state.result.proposed;
-		burst = E.corridor(cells, id, prior);
-		const { chain, pitch, links, plant } = burst;
-		streak = { id, chain };
+	// One reading of a planting, shared by the preview and the placed result.
+	function placement(section, before, id, prior) {
+		const { cells, canopy } = section;
+		const gain = E.corridor(cells, id, prior);
+		const { links, plant } = gain;
+		gain.section = section;
 		const key = plant.isCanopy ? 'canopyAreaM2' : 'lowVegetationAreaM2';
-		burst.label = '+' + fmtArea(canopy[key] - before.canopy[key]) + (plant.isCanopy ? ' canopy' : ' cover');
+		gain.label = '+' + fmtArea(canopy[key] - before.canopy[key]) + (plant.isCanopy ? ' canopy' : ' cover');
 		// Point to the hardscape cell with the greatest additional modeled cooling.
 		let best = 0;
 		for (const i of plant.vegetationCells) {
 			const cooling = cells.surfaceDeltaC[i] - before.cells.surfaceDeltaC[i];
 			if (cooling > best) {
 				best = cooling;
-				burst.shade = { x: (i % cells.nx + 0.5) * E.CELL_MM, y: (Math.floor(i / cells.nx) + 0.5) * E.CELL_MM };
+				gain.shade = { x: (i % cells.nx + 0.5) * E.CELL_MM, y: (Math.floor(i / cells.nx) + 0.5) * E.CELL_MM };
 			}
 		}
-		const mean = state.result.proposed.microclimate.surfaceCoolingMeanC;
+		const mean = section.microclimate.surfaceCoolingMeanC;
 		const priorMean = before.microclimate.surfaceCoolingMeanC;
-		if (best && state.layers.heat && priorMean !== null && mean - priorMean >= 0.01) {
-			burst.label = '-' + fmtTemp(mean - priorMean) + ' avg surface';
+		if (best && (state.layers.heat || state.lens) && priorMean !== null && mean - priorMean >= 0.01) {
+			gain.label = '-' + fmtTemp(mean - priorMean) + ' avg surface';
 		}
-		if (links.length) burst.label += '  ·  +' + links.length + ' link' + (links.length === 1 ? '' : 's');
+		if (links.length) gain.label += '  ·  +' + links.length + ' link' + (links.length === 1 ? '' : 's');
+		return gain;
+	}
+	function celebrate(id, prior, before) {
+		burst = placement(state.result.proposed, before, id, prior);
+		const { chain, pitch, links } = burst;
+		streak = { id, chain };
 		burst.start = performance.now();
 		expiry = setTimeout(() => { burst = null; renderMap(); }, 1650);
 		blip(pitch, 180);
 		if (links.length) blip(pitch * 2, 100);
 	}
-	function drawLinks(svg) {
-		const { plant, links, label } = burst;
+	let hover = null, preview = null, previewKey = '', previewResult, previewWait, previewCost = 0;
+	// What a click or Enter would plant now. A tree dropped without a drag takes its species crown.
+	function candidatePlanting() {
+		if (!state.result || state.calibrating || effectiveDrawTarget() !== 'planting') return null;
+		if (state.draft) return newPlanting(draftShape());
+		return hover && state.tool === 'circle' && currentPlantingKind() === 'tree' ? newPlanting({ type: 'circle', cx: hover.x, cy: hover.y, r: 0 }) : null;
+	}
+	function syncPreview() {
+		const planting = candidatePlanting();
+		const key = planting ? E.stableStringify(planting) + state.layers.heat + state.lens : '';
+		if (key === previewKey && previewResult === state.result) return;
+		previewKey = key;
+		previewResult = state.result;
+		clearTimeout(previewWait);
+		if (!planting) {
+			preview = null;
+			$('hoverInfo').textContent = '';
+			return;
+		}
+		// Large sites wait for the pointer to rest.
+		previewWait = setTimeout(() => {
+			const start = performance.now();
+			try {
+				preview = placement(E.previewPlanting(state.project, planting), state.result.proposed, planting.id);
+			} catch (error) {
+				if (error.code !== 'INPUT_ERROR') throw error;
+				preview = null;
+			}
+			previewCost = performance.now() - start;
+			$('hoverInfo').textContent = preview ? 'Preview ' + preview.label : '';
+			renderMap();
+		}, previewCost > 40 ? previewCost : 0);
+	}
+	function clearHover() {
+		hover = null;
+		$('hoverInfo').textContent = '';
+		if (preview) renderMap();
+	}
+	const lensOf = (section) => section.lens || (section.lens = E.thermalLens(state.project, section.cells));
+	const lensNow = () => (preview || state.result && { section: state.result.proposed })?.section;
+	// Orange against teal stays distinct in every common form of color blindness.
+	const LENS_STOPS = [[-5, [0, 78, 92]], [-2.5, [20, 150, 146]], [0, [247, 241, 214]], [2, [246, 164, 58]], [3.9, [203, 58, 46]]];
+	function lensImage(section) {
+		if (section.image) return section.image;
+		const { nx, ny } = section.cells;
+		const off = document.createElement('canvas');
+		off.width = nx;
+		off.height = ny;
+		const ctx = off.getContext('2d');
+		const image = ctx.createImageData(nx, ny);
+		lensOf(section).values.forEach((value, i) => {
+			if (Number.isNaN(value)) return;
+			value = Math.min(3.9, value);
+			const at = Math.max(1, LENS_STOPS.findIndex((stop) => value <= stop[0]));
+			const [low, from] = LENS_STOPS[at - 1], [high, to] = LENS_STOPS[at];
+			image.data.set([...mixRgb(from, to, (value - low) / (high - low)), 255], ((ny - 1 - Math.floor(i / nx)) * nx + i % nx) * 4);
+		});
+		ctx.putImageData(image, 0, 0);
+		return section.image = off;
+	}
+	const lensNumber = (value, step) => signed(isImperial() ? value * 1.8 : value, step, '').trim();
+	function renderLens(svg) {
+		const section = lensNow();
+		$('lensKey').hidden = !state.lens || !section;
+		if ($('lensKey').hidden) return;
+		const { values, meanC } = lensOf(section);
+		const now = lensOf(state.result.proposed).meanC;
+		$('lensMean').textContent = 'Est. air avg ' + lensNumber(now, 0.01) + (preview ? ' → ' + lensNumber(meanC, 0.01) : '') + ' ' + TEMPERATURE.unit();
+		$('lensLow').textContent = lensNumber(-5, 0.1);
+		$('lensHigh').textContent = lensNumber(3.9, 0.1);
+		const { nx, ny } = section.cells;
+		const step = [2500, 5000, 10000, 20000, 50000].find((mm) => mm * view.scale >= 31) / E.CELL_MM || nx;
+		const size = step * E.CELL_MM * view.scale;
+		let grid = '';
+		for (let top = 0; top < ny; top += step) {
+			for (let left = 0; left < nx; left += step) {
+				let sum = 0, count = 0;
+				for (let j = top; j < Math.min(ny, top + step); j++) {
+					for (let i = left; i < Math.min(nx, left + step); i++) {
+						const value = values[j * nx + i];
+						if (!Number.isNaN(value)) sum += value, count++;
+					}
+				}
+				// Slivers at the site edge keep their color without a number.
+				if (count < step * step / 2) continue;
+				const x = sx(left * E.CELL_MM), y = sy((top + step) * E.CELL_MM);
+				grid += 'M' + x + ' ' + y + 'h' + size + 'v' + size + 'h' + -size + 'z';
+				addLabel(svg, x + size / 2, y + size / 2 + 4, lensNumber(sum / count, 0.1), { class: 'lens-tile', 'text-anchor': 'middle' });
+			}
+		}
+		svg.prepend(svgEl('path', { d: grid, class: 'lens-grid' }));
+	}
+	function setLens(on) {
+		state.lens = on;
+		$('lensBtn').setAttribute('aria-pressed', String(on));
+		if (on) state.highlightedMetric = null;
+		renderImpactCards();
+		renderMap();
+		announce(on ? 'Thermal lens on. ' + $('lensMean').textContent : 'Thermal lens off.');
+	}
+	function drawLinks(svg, held, name) {
+		const { plant, links, label } = held;
 		const center = shapeCenter(plant.vegetationShape);
 		const x = sx(center.x), y = sy(center.y);
-		const group = svgEl('g', { class: 'corridor', 'pointer-events': 'none' });
+		const group = svgEl('g', { class: name, 'pointer-events': 'none' });
 		function arc(to, color) {
 			const u = sx(to.x), v = sy(to.y);
 			const d = ['M', x, y, 'Q', (x + u) / 2 + 9, (y + v) / 2 - 25, u, v].join(' ');
@@ -657,9 +773,10 @@
 				svgEl('circle', { cx: u, cy: v, r: 5, fill: color, stroke: '#104638', 'stroke-width': 2 }));
 		}
 		for (const link of links) arc(shapeCenter(link.vegetationShape), '#ffe990');
-		if (burst.shade && state.layers.heat) arc(burst.shade, '#76e5ff');
+		if (held.shade && (state.layers.heat || state.lens)) arc(held.shade, '#76e5ff');
+		if (held === preview) group.append(svgShape(plant.vegetationShape, { class: 'draft' }));
 		group.append(svgEl('circle', { cx: x, cy: y, r: 18, fill: 'none', stroke: '#fff5bc', 'stroke-width': 3 }));
-		const badge = svgEl('g', { class: 'gain' });
+		const badge = svgEl('g', { class: held === preview ? 'gain-next' : 'gain' });
 		const text = svgEl('text', { y: 5, fill: '#fff9cf', 'text-anchor': 'middle', text: label });
 		badge.append(text);
 		group.append(badge);
@@ -692,6 +809,7 @@
 			paintPlant(ctx, entry, shape, proposed);
 			ctx.restore();
 		});
+		if (preview) paintPlant(ctx, preview.plant, preview.plant.vegetationShape, true);
 		if (moving) pollinators(ctx, entries, time);
 	}
 	function paintPlant(ctx, entry, shape, proposed) {
@@ -766,7 +884,7 @@
 		if (state.layers.reference && state.reference.image) drawReferenceImage(ctx);
 		ctx.imageSmoothingEnabled = false;
 		if (state.layers.surfaces && layers.base) ctx.drawImage(layers.base, left, top, width, height);
-		if (state.layers.heat && layers.heat) {
+		if (state.layers.heat && !state.lens && layers.heat) {
 			ctx.globalAlpha = state.compare ? 0.3 : 0.85;
 			ctx.drawImage(layers.heat, left, top, width, height);
 			ctx.globalAlpha = 1;
@@ -778,6 +896,12 @@
 		}
 		if (state.highlightedMetric && layers.highlight) ctx.drawImage(layers.highlight, left, top, width, height);
 		if (state.layers.canopy) drawCanopy(ctx);
+		if (state.lens) {
+			ctx.globalAlpha = 0.78;
+			ctx.imageSmoothingEnabled = true;
+			ctx.drawImage(lensImage(lensNow()), left, top, width, height);
+			ctx.globalAlpha = 1;
+		}
 	}
 	function isSelected(kind, id) {
 		return state.selection !== null && state.selection.kind === kind && state.selection.id === id;
@@ -850,7 +974,7 @@
 		}
 		const zoomed = view.scale * 1000 >= 9;
 		const sparse = state.project.plantings.length + state.project.surfaces.length <= 14;
-		const showLabels = (zoomed || sparse) && !state.dragging;
+		const showLabels = (zoomed || sparse) && !state.dragging && !state.lens;
 		svg.append(svgShape(boundary, { class: 'shape', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
 		const library = speciesMap();
 		if (state.layers.surfaces) {
@@ -859,7 +983,7 @@
 				const classes = 'shape' + (surface.phase === 'proposed' ? ' shape-proposed' : '') + (isSelected('surface', surface.id) ? ' shape-selected' : '');
 				const shape = liveShape('surface', surface);
 				svg.append(svgShape(shape, { class: classes, 'stroke-linejoin': 'round' }));
-				if (!state.dragging) {
+				if (!state.dragging && !state.lens) {
 					const text = SHORT_SURFACE[surface.surfaceType] || surface.surfaceType;
 					const b = E.shapeBounds(shape);
 					const x0 = sx(b.minX), x1 = sx(b.maxX), y0 = sy(b.maxY), y1 = sy(b.minY);
@@ -903,13 +1027,14 @@
 						svg.append(svgEl('circle', { cx: sx(shape.cx), cy: sy(shape.cy), r: planting.pitRadiusMm * view.scale, class: 'shape', 'stroke-dasharray': '3 3', 'stroke-width': 1 }));
 					}
 				}
-				if (showLabels && state.layers.canopy && !burst) {
+				if (showLabels && state.layers.canopy && !burst && !preview) {
 					const names = planting.speciesMix.filter((row) => row.share > 0).map((row) => library[row.speciesId].commonName);
 					const center = shapeCenter(shape);
 					addLabel(svg, sx(center.x), sy(center.y) + (planting.kind === 'tree' ? 18 : 14), names.join(' and '), { 'text-anchor': 'middle', 'font-size': 11 });
 				}
 			});
 		}
+		renderLens(svg);
 		if (state.selection) {
 			const object = findObject(state.selection.kind, state.selection.id);
 			if (object) addHandles(svg, liveShape(state.selection.kind, object));
@@ -919,7 +1044,7 @@
 		renderCalibration(svg);
 		renderScaleBar(svg);
 		renderNorthArrow(svg);
-		if (burst && state.layers.canopy) drawLinks(svg);
+		if (state.layers.canopy && (preview || burst)) drawLinks(svg, preview || burst, preview ? 'preview' : 'corridor');
 		if (state.layers.reference && state.reference.image && state.reference.fit && state.project.referenceImage.metersPerPixel === null) {
 			addLabel(svg, state.reference.fit.left, state.reference.fit.top - 6, 'Image for reference only, scale not calibrated', { 'font-size': 11 });
 		}
@@ -1011,7 +1136,7 @@
 				const last = draft.points[draft.points.length - 1];
 				addLabel(svg, sx(last.x) + 10, sy(last.y) - 10, draft.points.length + ' point' + (draft.points.length === 1 ? '' : 's') + ', press Enter to finish', { 'font-size': 11 });
 			}
-		} else if (draft.tool === 'circle' && !empty) {
+		} else if (draft.tool === 'circle' && !empty && !preview) {
 			addLabel(svg, sx(shape.cx), sy(shape.cy) - shape.r * view.scale - 8, shapeDimensionText(shape), { 'text-anchor': 'middle', 'font-size': 11 });
 		}
 	}
@@ -1121,6 +1246,7 @@
 		}
 	}
 	function renderMap() {
+		syncPreview();
 		renderCanvas();
 		renderSvg();
 	}
@@ -1283,8 +1409,9 @@
 			const x = snap(world.x);
 			const y = snap(world.y);
 			state.draft = { tool, x0: x, y0: y, x1: x, y1: y, pointer: true };
-			state.dragging = { mode: 'draft' };
-			renderInspector();
+			state.dragging = { mode: 'draft', x: event.clientX, y: event.clientY };
+			// The editor opens on release, so the map never moves under a held pointer.
+			renderMap();
 			return;
 		}
 		if (tool === 'polygon' || tool === 'measure') {
@@ -1318,8 +1445,11 @@
 				view.ox = state.dragging.ox + point.x - state.dragging.startPx.x;
 				view.oy = state.dragging.oy + point.y - state.dragging.startPx.y;
 			} else if (state.dragging.mode === 'draft') {
-				state.draft.x1 = snap(world.x);
-				state.draft.y1 = snap(world.y);
+				// A click with a small shake is still a click, so a tree keeps its species crown.
+				const { draft, dragging } = state;
+				const still = Math.hypot(event.clientX - dragging.x, event.clientY - dragging.y) < 6;
+				draft.x1 = still ? draft.x0 : snap(world.x);
+				draft.y1 = still ? draft.y0 : snap(world.y);
 				state.draft.invalid = false;
 			} else {
 				applyDrag(world);
@@ -1330,6 +1460,9 @@
 		if (state.tool === 'select') {
 			const hit = hitTest(world);
 			$('hoverInfo').textContent = hit ? (hit.kind === 'planting' ? plantingLabel(findObject('planting', hit.id)) : surfaceLabel(findObject('surface', hit.id))) : '';
+		} else if (event.pointerType !== 'touch') {
+			hover = { x: snap(world.x), y: snap(world.y) };
+			syncPreview();
 		}
 	}
 	function onPointerUp(event) {
@@ -1417,6 +1550,12 @@
 				event.preventDefault();
 				applyCoordinates();
 			}
+			return;
+		}
+		if (!mod && !event.altKey && /^[tz]$/i.test(key)) {
+			if (event.repeat || state.dragging || document.querySelector('dialog[open]')) return;
+			if (key.toLowerCase() === 't') setLens(!state.lens);
+			else applyHistory(state.undo, state.redo);
 			return;
 		}
 		if (key === 'Delete' || key === 'Backspace') {
@@ -1624,6 +1763,20 @@
 		if ($('coordR')) return { type: 'circle', cx: readLength('coordX', 'center east'), cy: readLength('coordY', 'center north'), r: readLength('coordR', 'radius') };
 		return { type: 'rect', x: readLength('coordX', 'west edge'), y: readLength('coordY', 'south edge'), w: readLength('coordW', 'width'), h: readLength('coordH', 'height') };
 	}
+	function updateDraft(shape) {
+		const { points, x = shape.cx, y = shape.cy, w = shape.r, h = 0 } = shape;
+		Object.assign(state.draft, points ? { points } : { x0: x, y0: y, x1: x + w, y1: y + h }, { invalid: false });
+	}
+	// Typed coordinates move the draft and its preview. A half typed number waits for the rest.
+	function typeCoordinates() {
+		if (!state.draft) return;
+		try {
+			updateDraft(readShapeFields());
+		} catch (error) {
+			return;
+		}
+		renderMap();
+	}
 	function applyCoordinates() {
 		let shape;
 		try {
@@ -1633,8 +1786,7 @@
 			return;
 		}
 		if (state.draft) {
-			if (shape.type === 'polygon') state.draft = { tool: 'polygon', points: shape.points };
-			else state.draft = { tool: shape.type, x0: shape.type === 'rect' ? shape.x : shape.cx, y0: shape.type === 'rect' ? shape.y : shape.cy, x1: shape.type === 'rect' ? shape.x + shape.w : shape.cx + shape.r, y1: shape.type === 'rect' ? shape.y + shape.h : shape.cy };
+			updateDraft(shape);
 			finishDraft();
 			return;
 		}
@@ -2490,7 +2642,9 @@
 		});
 		document.querySelectorAll('#layerToggles [data-layer]').forEach((input) => {
 			input.addEventListener('change', () => {
-				state.layers[input.getAttribute('data-layer')] = input.checked;
+				const layer = input.getAttribute('data-layer');
+				state.layers[layer] = input.checked;
+				if (state.lens && /heat|storm/.test(layer)) setLens(false);
 				renderMap();
 			});
 		});
@@ -2516,6 +2670,7 @@
 			selectObject(parts[0], parts[1]);
 		});
 		$('applyCoordinatesBtn').addEventListener('click', applyCoordinates);
+		$('coordinateFields').addEventListener('input', typeCoordinates);
 		$('cancelDrawBtn').addEventListener('click', cancelDraft);
 		$('deleteObjectBtn').addEventListener('click', deleteSelection);
 		$('resetCrownBtn').addEventListener('click', resetCrown);
@@ -2533,7 +2688,7 @@
 		svg.addEventListener('pointermove', onPointerMove);
 		svg.addEventListener('pointerup', onPointerUp);
 		svg.addEventListener('pointercancel', onPointerUp);
-		svg.addEventListener('pointerleave', () => { $('hoverInfo').textContent = ''; });
+		svg.addEventListener('pointerleave', clearHover);
 		svg.addEventListener('dblclick', onDoubleClick);
 		$('mapStage').addEventListener('wheel', onWheel, { passive: false });
 		document.addEventListener('keydown', onKeyDown);
@@ -2720,6 +2875,7 @@
 		biodiversity: 'Biodiversity index', water: 'Irrigation deficit in year 0',
 	};
 	function toggleMetric(key) {
+		if (state.lens) setLens(false);
 		state.highlightedMetric = state.highlightedMetric === key ? null : key;
 		announce(state.highlightedMetric ? 'Highlighting the cells behind ' + METRIC_NAMES_FOR_CARD[key] : 'Highlight removed');
 		renderImpactCards();
@@ -2747,7 +2903,7 @@
 		const result = state.result;
 		if (!result) {
 			$('compareNote').textContent = 'Draw a site, then add existing surfaces and trees to see the comparison.';
-			chart.append(el('p', { class: 'evidence-note', text: 'No comparison yet.' }));
+			chart.append(note('No comparison yet.'));
 			return;
 		}
 		$('compareNote').textContent = 'Existing plan on the first bar and proposed plan on the second. Values describe the analysis year, ' + state.project.settings.analysisYear + '.';
@@ -2769,18 +2925,18 @@
 		});
 		chart.append(svg);
 		const tableElement = el('table');
-		const head = el('thead', {}, [el('tr', {}, [el('th', { text: 'Measure' }), el('th', { class: 'num', text: 'Existing' }), el('th', { class: 'num', text: 'Proposed' }), el('th', { class: 'num', text: 'Change' })])]);
+		const head = el('thead', {}, [tr([th('Measure'), numTh('Existing'), numTh('Proposed'), numTh('Change')])]);
 		const body = el('tbody');
 		rows.forEach((row) => {
-			body.append(el('tr', {}, [
+			body.append(tr([
 				el('td', { text: row.label }),
-				el('td', { class: 'num', text: row.text(row.before) }),
-				el('td', { class: 'num', text: row.text(row.after) }),
-				el('td', { class: 'num', text: row.after === row.before ? 'none' : (row.after - row.before > 0 ? '+' : '') + row.text(row.after - row.before) }),
+				numTd(row.text(row.before)),
+				numTd(row.text(row.after)),
+				numTd(row.after === row.before ? 'none' : (row.after - row.before > 0 ? '+' : '') + row.text(row.after - row.before)),
 			]));
 		});
 		tableElement.append(head, body);
-		const scroll = el('div', { class: 'table-scroll' }, [tableElement]);
+		const scroll = scroller([tableElement]);
 		table.append(scroll);
 	}
 	function renderBloomCalendar() {
@@ -2788,32 +2944,32 @@
 		clear(holder);
 		const result = state.result;
 		if (!result) {
-			holder.append(el('p', { class: 'evidence-note', text: 'Add plantings to a site to see which months have flowers.' }));
+			holder.append(note('Add plantings to a site to see which months have flowers.'));
 			return;
 		}
 		const rows = result.proposed.biodiversity.speciesRows.slice().sort((a, b) => (a.native === b.native ? (a.commonName < b.commonName ? -1 : 1) : (a.native ? -1 : 1)));
 		if (!rows.length) {
-			holder.append(el('p', { class: 'evidence-note', text: 'No plantings yet, so there is nothing in bloom.' }));
+			holder.append(note('No plantings yet, so there is nothing in bloom.'));
 			return;
 		}
 		const table = el('table', { class: 'bloom-table' });
-		table.append(el('tr', {}, [el('th', { text: 'Species' })].concat(MONTHS.map((name) => el('th', { scope: 'col', text: name })))));
+		table.append(tr([th('Species')].concat(MONTHS.map((name) => el('th', { scope: 'col', text: name })))));
 		const cover = new Array(12).fill(false);
 		rows.forEach((row) => {
-			const cells = [el('th', { scope: 'row', text: row.commonName + (row.native ? ', native here' : ', not native here') })];
+			const cells = [rowTh(row.commonName + (row.native ? ', native here' : ', not native here'))];
 			for (let month = 1; month <= 12; month += 1) {
 				const on = row.bloomMonths.includes(month);
 				if (on) cover[month - 1] = true;
 				cells.push(el('td', { class: on ? 'bloom-on' : 'bloom-off', text: on ? MONTHS[month - 1] : '', 'aria-label': MONTHS[month - 1] + (on ? ', in bloom' : ', not in bloom') }));
 			}
-			table.append(el('tr', {}, cells));
+			table.append(tr(cells));
 		});
-		const strip = [el('th', { scope: 'row', text: 'Flower cover' })];
+		const strip = [rowTh('Flower cover')];
 		for (let month = 1; month <= 12; month += 1) {
 			const on = cover[month - 1];
 			strip.push(el('td', { class: on ? 'bloom-on' : 'gap', text: on ? MONTHS[month - 1] : 'gap', 'aria-label': MONTHS[month - 1] + (on ? ', flowers present' : ', no flowers') }));
 		}
-		table.append(el('tr', {}, strip));
+		table.append(tr(strip));
 		holder.append(table);
 		const gaps = cover.filter((on) => !on).length;
 		holder.append(el('p', { class: 'bloom-legend' }, [
@@ -2828,57 +2984,57 @@
 		clear(hydro);
 		const result = state.result;
 		if (!result) {
-			holder.append(el('p', { class: 'evidence-note', text: 'Draw a site to see the water and maintenance budget.' }));
+			holder.append(note('Draw a site to see the water and maintenance budget.'));
 			return;
 		}
 		const budget = result.budget;
 		const settings = state.project.settings;
 		const priced = settings.laborRatePerHour > 0 || settings.waterCostPerM3 > 0;
 		const table = el('table');
-		table.append(el('thead', {}, [el('tr', {}, [
-			el('th', { text: 'Year' }), el('th', { class: 'num', text: 'Irrigation need' }), el('th', { class: 'num', text: 'Care hours' }),
-			el('th', { class: 'num', text: 'Expected loss' }),
-		].concat(priced ? [el('th', { class: 'num', text: 'Cost' })] : []))]));
+		table.append(el('thead', {}, [tr([
+			th('Year'), numTh('Irrigation need'), numTh('Care hours'),
+			numTh('Expected loss'),
+		].concat(priced ? [numTh('Cost')] : []))]));
 		const body = el('tbody');
-		const costCell = (snapshot) => (priced ? [el('td', { class: 'num', text: num(snapshot.totalCostUnits, 2) })] : []);
+		const costCell = (snapshot) => (priced ? [numTd(num(snapshot.totalCostUnits, 2))] : []);
 		const lossText = (snapshot) => num(snapshot.expectedLossPlants, 1) + ' plant' + (snapshot.expectedLossPlants === 1 ? '' : 's') + ', ' + fmtArea(snapshot.expectedLossAreaM2);
 		E.ANALYSIS_YEARS.forEach((year) => {
 			const snapshot = budget.snapshots[year];
-			body.append(el('tr', {}, [
-				el('th', { scope: 'row', text: 'Year ' + snapshot.year }),
-				el('td', { class: 'num', text: fmtVolume(snapshot.irrigationDeficitL) }),
-				el('td', { class: 'num', text: num(snapshot.maintenanceHours, 1) + ' h' }),
-				el('td', { class: 'num', text: lossText(snapshot) }),
+			body.append(tr([
+				rowTh('Year ' + snapshot.year),
+				numTd(fmtVolume(snapshot.irrigationDeficitL)),
+				numTd(num(snapshot.maintenanceHours, 1) + ' h'),
+				numTd(lossText(snapshot)),
 			].concat(costCell(snapshot))));
 		});
-		body.append(el('tr', {}, [
-			el('th', { scope: 'row', text: 'Ten year total' }),
-			el('td', { class: 'num', text: fmtVolume(budget.totals.tenYearIrrigationL) }),
-			el('td', { class: 'num', text: num(budget.totals.tenYearMaintenanceHours, 1) + ' h' }),
-			el('td', { class: 'num', text: 'Establishment only' }),
-		].concat(priced ? [el('td', { class: 'num', text: num(budget.totals.installationCostUnits, 2) + ' to install and ' + num(budget.totals.tenYearCostUnits, 2) + ' over ten years' })] : [])));
+		body.append(tr([
+			rowTh('Ten year total'),
+			numTd(fmtVolume(budget.totals.tenYearIrrigationL)),
+			numTd(num(budget.totals.tenYearMaintenanceHours, 1) + ' h'),
+			numTd('Establishment only'),
+		].concat(priced ? [numTd(num(budget.totals.installationCostUnits, 2) + ' to install and ' + num(budget.totals.tenYearCostUnits, 2) + ' over ten years')] : [])));
 		table.append(body);
-		holder.append(el('div', { class: 'table-scroll' }, [table]));
+		holder.append(scroller([table]));
 		holder.append(el('p', { class: 'evidence-note', text: settings.includeExistingInBudget
 			? 'Existing plantings are included in this budget, an advanced comparison. Losses are expectations, not counted as removed benefits.'
 			: 'Only proposed plantings are counted. Losses are expectations, not counted as removed benefits. Enter a labor rate or water cost in Plan settings to price the plan.' }));
 		const order = E.HYDROZONES;
 		const zones = budget.snapshots[0].hydrozones.slice().sort((a, b) => order.indexOf(a.zone) - order.indexOf(b.zone));
 		const hydroTable = el('table');
-		hydroTable.append(el('thead', {}, [el('tr', {}, [
-			el('th', { text: 'Water need' }), el('th', { class: 'num', text: 'Crop coefficient' }), el('th', { class: 'num', text: 'Allocated area in year 0' }), el('th', { class: 'num', text: 'Irrigation in year 0' }),
+		hydroTable.append(el('thead', {}, [tr([
+			th('Water need'), numTh('Crop coefficient'), numTh('Allocated area in year 0'), numTh('Irrigation in year 0'),
 		])]));
 		const hydroBody = el('tbody');
 		zones.forEach((zone) => {
-			hydroBody.append(el('tr', {}, [
-				el('th', { scope: 'row', text: zone.zone }),
-				el('td', { class: 'num', text: num(zone.zoneKcSeasonal, 0.001) }),
-				el('td', { class: 'num', text: fmtArea(zone.allocatedAreaM2) }),
-				el('td', { class: 'num', text: fmtVolume(zone.adjustedIrrigationVolumeL) }),
+			hydroBody.append(tr([
+				rowTh(zone.zone),
+				numTd(num(zone.zoneKcSeasonal, 0.001)),
+				numTd(fmtArea(zone.allocatedAreaM2)),
+				numTd(fmtVolume(zone.adjustedIrrigationVolumeL)),
 			]));
 		});
 		hydroTable.append(hydroBody);
-		hydro.append(el('div', { class: 'table-scroll' }, [hydroTable]));
+		hydro.append(scroller([hydroTable]));
 	}
 	function renderYearComparison() {
 		const holder = $('yearComparison');
@@ -2888,12 +3044,12 @@
 		holder.hidden = !result || !first;
 		if (holder.hidden) return;
 		const year = state.project.settings.analysisYear;
-		const row = (label, read, format) => el('tr', {}, [
-			el('th', { scope: 'row', text: label }), el('td', { class: 'num', text: format(read(first)) }), el('td', { class: 'num', text: format(read(result)) }),
+		const row = (label, read, format) => tr([
+			rowTh(label), numTd(format(read(first))), numTd(format(read(result))),
 		]);
 		const table = el('table');
-		table.append(el('tr', {}, [
-			el('th', { text: 'Proposed plan' }), el('th', { class: 'num', text: 'Year 0' }), el('th', { class: 'num', text: 'Year ' + year }),
+		table.append(tr([
+			th('Proposed plan'), numTh('Year 0'), numTh('Year ' + year),
 		]));
 		table.append(row('Canopy', (held) => held.proposed.canopy.canopyAreaM2, fmtArea));
 		if (result.proposed.microclimate.targetHardscapeAreaM2 > 0) table.append(row('Surface cooling', (held) => held.proposed.microclimate.surfaceCoolingMeanC, fmtTemp));
@@ -3009,7 +3165,7 @@
 		return true;
 	}
 	function printRow(cells) {
-		return el('tr', {}, cells.map((cell) => el('td', { text: String(cell) })));
+		return tr(cells.map((cell) => el('td', { text: String(cell) })));
 	}
 	function buildPrintReport() {
 		const report = $('printReport');
@@ -3034,14 +3190,14 @@
 		facts.forEach((row) => table.append(printRow(row)));
 		report.append(el('h2', { text: 'Site' }), table);
 		const compare = el('table');
-		compare.append(el('tr', {}, [el('th', { text: 'Measure' }), el('th', { text: 'Existing' }), el('th', { text: 'Proposed' }), el('th', { text: 'Change' })]));
+		compare.append(tr([th('Measure'), th('Existing'), th('Proposed'), th('Change')]));
 		compareRows(result).forEach((row) => {
 			const change = row.after - row.before;
 			compare.append(printRow([row.label, row.text(row.before), row.text(row.after), change === 0 ? 'none' : (change > 0 ? '+' : '') + row.text(change)]));
 		});
 		report.append(el('h2', { text: 'Existing and proposed plan' }), compare);
 		const plantingTable = el('table');
-		plantingTable.append(el('tr', {}, [el('th', { text: 'Planting' }), el('th', { text: 'Kind' }), el('th', { text: 'Species' }), el('th', { text: 'Water need' })]));
+		plantingTable.append(tr([th('Planting'), th('Kind'), th('Species'), th('Water need')]));
 		const library = speciesMap();
 		state.project.plantings.forEach((planting) => {
 			const needs = planting.speciesMix.map((row) => E.hydrozoneForKc(library[row.speciesId].kcMid));
@@ -3050,7 +3206,7 @@
 		});
 		report.append(el('h2', { text: 'Plantings' }), plantingTable);
 		const budget = el('table');
-		budget.append(el('tr', {}, [el('th', { text: 'Year' }), el('th', { text: 'Irrigation need' }), el('th', { text: 'Care hours' })]));
+		budget.append(tr([th('Year'), th('Irrigation need'), th('Care hours')]));
 		E.ANALYSIS_YEARS.forEach((year) => {
 			const snapshot = result.budget.snapshots[year];
 			budget.append(printRow(['Year ' + snapshot.year, fmtVolume(snapshot.irrigationDeficitL), num(snapshot.maintenanceHours, 1) + ' h']));
@@ -3087,11 +3243,7 @@
 		document.documentElement.setAttribute('data-theme', resolvedTheme());
 		$('themeState').textContent = THEME_LABELS[state.theme];
 		colorCache = {};
-		try {
-			localStorage.setItem(STORAGE_THEME, state.theme);
-		} catch (error) {
-			// Theme still applies this session when storage is unavailable.
-		}
+		store(STORAGE_THEME, state.theme);
 		renderMap();
 	}
 	function cycleTheme() {
@@ -3099,12 +3251,7 @@
 		applyTheme();
 	}
 	function restoreTheme() {
-		let saved = null;
-		try {
-			saved = localStorage.getItem(STORAGE_THEME);
-		} catch (error) {
-			saved = null;
-		}
+		const saved = readStored(STORAGE_THEME);
 		state.theme = THEME_ORDER.includes(saved) ? saved : 'auto';
 		applyTheme();
 		const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -3149,20 +3296,12 @@
 	}
 	function setMuted(muted) {
 		state.muted = muted;
-		try {
-			localStorage.setItem(STORAGE_MUTE, muted ? '1' : '0');
-		} catch (error) {
-			// Mute still applies this session without storage.
-		}
+		store(STORAGE_MUTE, muted ? '1' : '0');
 		if (sound) sound.gain.gain.value = muted ? 0 : 1;
 		syncMute();
 	}
 	function restoreMuted() {
-		try {
-			state.muted = localStorage.getItem(STORAGE_MUTE) === '1';
-		} catch (error) {
-			state.muted = false;
-		}
+		state.muted = readStored(STORAGE_MUTE) === '1';
 		syncMute();
 	}
 	function openMethods() {
@@ -3326,6 +3465,7 @@
 		$('applyPlanBtn').hidden = !needsPlan;
 		if (guideStep === 1 && !needsPlan) body.lastChild.textContent = 'Plan applied. Choose Next to compare.';
 		step.enter();
+		if (state.lens && state.highlightedMetric) setLens(false);
 		renderImpactCards();
 		renderMap();
 	}
@@ -3383,6 +3523,7 @@
 		renderYearComparison();
 	}
 	function renderAll() {
+		$('undoBtn').disabled = !state.undo.length;
 		renderSample();
 		syncRail();
 		syncPlantingControls();
@@ -3392,12 +3533,7 @@
 		renderEvidence();
 	}
 	function restoreSavedProject() {
-		let text = null;
-		try {
-			text = localStorage.getItem(STORAGE_PROJECT);
-		} catch (error) {
-			text = null;
-		}
+		const text = readStored(STORAGE_PROJECT);
 		if (!text) return false;
 		try {
 			state.project = E.validateProject(E.parseProject(text));
@@ -3420,6 +3556,8 @@
 			syncPlantingKind();
 			prepareDrawing('planting', event.detail ? {} : fromButton(event));
 		});
+		$('lensBtn').addEventListener('click', () => setLens(!state.lens));
+		$('undoBtn').addEventListener('click', () => applyHistory(state.undo, state.redo));
 		$('sampleToggle').addEventListener('click', () => {
 			const sample = E.demoState(state.project);
 			if (sample) switchSample(sample === 'existing');
@@ -3469,6 +3607,7 @@
 		bindFields();
 		wireEvents();
 		wireHeader();
+		$('lensRamp').style.background = 'linear-gradient(90deg,' + LENS_STOPS.map(([at, rgb]) => 'rgb(' + rgb + ') ' + (at + 5) / 0.089 + '%') + ')';
 		restoreTheme();
 		restoreMuted();
 		const restored = restoreSavedProject();

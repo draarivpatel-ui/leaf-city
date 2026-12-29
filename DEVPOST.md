@@ -50,4 +50,4 @@ AI coding tools wrote most of the code and tests under Aariv's direction. AI too
 - Browser smoke test: `node tests/browser_smoke.mjs` (192/192 checks passing)
 - Total source size of the six core shipped app files (`index.html`, `styles.css`, `src/canopy_engine.js`, `src/app.js`, `sw.js`, `tests/leaf_city.test.mjs`): 498,845 bytes (1,155 bytes headroom under the 500,000-byte budget). This count covers only the six core shipped app files; the browser verification script (`tests/browser_smoke.mjs`), documentation, `LICENSE`, and `.gitignore` are excluded as dev-only tools or non-shipped metadata.
 - Zero external dependencies, zero network requests, zero em or en dashes in runtime sources
-- Works fully offline after first load via service worker cache `leaf-city-shell-v15`
+- Works fully offline after first load via service worker cache `leaf-city-shell-v16`

@@ -719,7 +719,7 @@ async function main() {
     check('the autosaved plan is restored after a reload', Boolean(await waitFor(() => text('#coordinateHint'), (value) => value && value.includes('Restored'), 'the restore message')));
 
     // Offline reload through the service worker
-    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v15') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
+    await waitFor(() => evaluate(() => Promise.all([navigator.serviceWorker.ready, caches.keys()]).then(([registration, keys]) => Boolean(registration.active) && keys.includes('leaf-city-shell-v16') && Boolean(navigator.serviceWorker.controller))), Boolean, 'service worker control');
     ignoreNetwork = true;
     await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sid);
     await cdp.send('Page.reload', {}, sid);
@@ -1237,6 +1237,46 @@ async function main() {
     check('640x360 iframe supports a linked tree without scrolling', frameResult.scroll === 0 &&
       frameResult.overflow === 0 && frameResult.badge?.includes('link'), JSON.stringify(frameResult));
     await shot('embedded');
+
+    // Phantom-press regression: a window blur or hidden tab in the middle of a pointer drag
+    // must cancel the in-progress gesture, so the next move drags nothing and the next release
+    // commits no shape the pointer never finished. Without this the drag state survives the
+    // blur and the following hover keeps drawing and committing.
+    await cdp.send('Page.navigate', { url: base + '/' }, sid);
+    await loaded();
+    await sleep(300);
+    {
+      const stage = await rect('#mapStage');
+      await clickSelector('#drawSurfaceBtn');
+      await sleep(120);
+      const objectsBefore = await optionCount();
+      const x1 = stage.x + stage.w * 0.61, y1 = stage.y + stage.h * 0.4;
+      const x2 = stage.x + stage.w * 0.73, y2 = stage.y + stage.h * 0.22;
+      const x3 = stage.x + stage.w * 0.45, y3 = stage.y + stage.h * 0.62;
+      await mouse('mouseMoved', x1, y1, { button: 'none', buttons: 0 });
+      await mouse('mousePressed', x1, y1);
+      await mouse('mouseMoved', x2, y2);
+      await sleep(80);
+      const draftMidDrag = await evaluate(() => document.querySelectorAll('#mapSvg .draft').length);
+      // A real window blur, as an app switch or alt-tab produces: focus another target and return.
+      const { targetId: blurTarget } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+      await cdp.send('Target.activateTarget', { targetId: blurTarget });
+      await sleep(200);
+      await cdp.send('Target.activateTarget', { targetId });
+      await sleep(200);
+      await cdp.send('Target.closeTarget', { targetId: blurTarget }).catch(() => {});
+      const draftAfterBlur = await evaluate(() => document.querySelectorAll('#mapSvg .draft').length);
+      // With no button held, a move must not drag the canceled gesture.
+      await mouse('mouseMoved', x3, y3, { button: 'none', buttons: 0 });
+      await sleep(80);
+      const draftAfterMove = await evaluate(() => document.querySelectorAll('#mapSvg .draft').length);
+      await mouse('mouseReleased', x3, y3);
+      await sleep(200);
+      const objectsAfter = await optionCount();
+      check('a window blur mid-drag cancels the gesture, so no phantom shape follows the cursor or commits',
+        draftMidDrag === 1 && draftAfterBlur === 0 && draftAfterMove === 0 && objectsAfter === objectsBefore,
+        'draft mid-drag ' + draftMidDrag + ', after blur ' + draftAfterBlur + ', after move ' + draftAfterMove + ', objects ' + objectsBefore + ' to ' + objectsAfter);
+    }
 
     check('no console errors, page errors, or failed requests', problems.length === 0, problems.join(' | '));
     exitCode = failures === 0 ? 0 : 1;

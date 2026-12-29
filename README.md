@@ -80,7 +80,7 @@ The Methods section in the app states each source and what the model leaves out.
 | `styles.css` | Themes, layouts, motion, and print rules |
 | `src/canopy_engine.js` | Deterministic engine and exports |
 | `src/app.js` | Map, tools, panels, guide, storage, and theme |
-| `sw.js` | Service worker that caches the shell for offline use (cache `leaf-city-shell-v15`) |
+| `sw.js` | Service worker that caches the shell for offline use (cache `leaf-city-shell-v16`) |
 | `LICENSE` | MIT License |
 | `tests/leaf_city.test.mjs` | Unit and engine tests |
 | `tests/browser_smoke.mjs` | Headless browser verification |

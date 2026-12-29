@@ -1299,7 +1299,6 @@
 		renderInspector();
 		if (options && options.seed) seedDraft(Boolean(options.focusFields));
 	}
-	// Button-armed tool opens draft at site center. Enter creates. Drag replaces.
 	function seedDraft(focusFields) {
 		if (state.tool !== 'rect' && state.tool !== 'circle' && state.tool !== 'polygon') return;
 		const world = boundarySize();
@@ -1403,7 +1402,6 @@
 			}
 			return;
 		}
-		// A pointer stroke starts a fresh shape, replacing any button-placed draft.
 		if (state.draft && state.draft.seeded) state.draft = null;
 		if (tool === 'rect' || tool === 'circle') {
 			const x = snap(world.x);
@@ -1494,6 +1492,12 @@
 		object.shape = clone(drag.shape);
 		commitCandidate(candidate);
 	}
+	function cancelDrag() {
+		if (!state.dragging) return;
+		state.dragging = null;
+		state.draft = null;
+		renderMap();
+	}
 	function onWheel(event) {
 		event.preventDefault();
 		const point = stagePoint(event);
@@ -1545,7 +1549,6 @@
 			return;
 		}
 		if (isTypingTarget(event.target)) {
-			// Enter applies coordinates. Shift+Enter adds a vertex.
 			if (key === 'Enter' && !event.shiftKey && event.target.closest('#coordinateEditor')) {
 				event.preventDefault();
 				applyCoordinates();
@@ -2692,6 +2695,8 @@
 		svg.addEventListener('dblclick', onDoubleClick);
 		$('mapStage').addEventListener('wheel', onWheel, { passive: false });
 		document.addEventListener('keydown', onKeyDown);
+		window.addEventListener('blur', cancelDrag);
+		document.addEventListener('visibilitychange', () => document.hidden && cancelDrag());
 		document.querySelectorAll('input[name="plantKind"]').forEach((input) => input.addEventListener('change', syncPlantingKind));
 		document.querySelectorAll('input[name="plantPhase"]').forEach((input) => input.addEventListener('change', () => {
 			syncGroundActionOptions();
